@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PS2-Era Urban NPC — Low-Poly Character</title>
+  <style>
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #1a1d22; }
+    #canvas-wrap { width: 100%; height: 100%; display: block; }
+    #hint {
+      position: fixed; bottom: 10px; left: 50%; transform: translateX(-50%);
+      font: 12px system-ui, sans-serif; color: rgba(255,255,255,0.45); pointer-events: none;
+    }
+  </style>
+</head>
+<body>
+  <div id="canvas-wrap"></div>
+  <p id="hint">Drag to orbit · scroll to zoom — original design, not a likeness</p>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+  <script type="module">
+    import * as THREE from "three";
+    import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+
+    // --- Scene -----------------------------------------------------------------
+    const wrap = document.getElementById("canvas-wrap");
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x2a2e35);
+    scene.fog = new THREE.Fog(0x2a2e35, 6, 22);
+
+    const camera = new THREE.PerspectiveCamera(
+      50,
+      wrap.clientWidth / wrap.clientHeight,
+      0.1,
+      100
+    );
+    camera.position.set(2.8, 1.35, 3.2);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(wrap.clientWidth, wrap.clientHeight);
+    wrap.appendChild(renderer.domElement);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.06;
+    controls.target.set(0, 0.95, 0);
+    controls.minDistance = 1.8;
+    controls.maxDistance = 10;
+
+    // Soft fill + key so materials read (still non-photoreal, game-ish)
+    const hemi = new THREE.HemisphereLight(0x8899aa, 0x3a3530, 0.85);
+    scene.add(hemi);
+    const dir = new THREE.DirectionalLight(0xfff4e8, 0.55);
+    dir.position.set(3, 8, 4);
+    scene.add(dir);
+
+    const ground = new THREE.Mesh(
+      new THREE.PlaneGeometry(40, 40),
+      new THREE.MeshLambertMaterial({ color: 0x3a3f48 })
+    );
+    ground.rotation.x = -Math.PI / 2;
+    scene.add(ground);
+
+    // --- Palette (muted urban; loosely from reference outfit, original silhouette) ---
+    const PAL = {
+      jacket: 0x1c1c1c,
+      jacketHi: 0x2a2a2a,
+      plaid: 0xc4a882,
+      plaidLine: 0x4a3d32,
+      tee: 0x5a6b3a,
+      pants: 0xd8d0b8,
+      pantsShadow: 0xa89878,
+      belt: 0x3a2818,
+      buckle: 0x9a9a9a,
+      skin: 0xc49a7a,
+      hair: 0x1a1816,
+      shoe: 0x4a1810,
+      sole: 0x0a0a0a,
+      bag: 0x7a4420,
+      bagStrap: 0x2a2018,
+    };
+
+    /** Flat / light Lambert — readable, not PBR. */
+    function mat(hex) {
+      return new THREE.MeshLambertMaterial({ color: hex, flatShading: true });
+    }
+
+    /**
+     * Builds an original low-poly pedestrian (~1.75m tall feel).
+     * Grouped by body part for clarity. Primitives only.
+     *
+     * Rough polygon budget (triangles):
+     *   shoes ~96, legs ~48, hips ~12, torso+jacket+shirt ~220, arms+hands ~180,
+     *   neck/head/face ~80, hair ~36, bag ~24  →  ~700 tris total (well under PS2 NPC budget).
+     */
+    function buildUrbanNPC() {
+      const root = new THREE.Group();
+      root.name = "NPC_Root";
+
+      const B = (w, h, d) => new THREE.BoxGeometry(w, h, d);
+
+      // --- Legs (grpLegL / grpLegR) --------------------------------------------
+      function leg(side) {
+        const g = new THREE.Group();
+        g.name = side > 0 ? "Leg_R" : "Leg_L";
+        const x = side * 0.11;
+
+        const thigh = new THREE.Mesh(B(0.2, 0.44, 0.18), mat(PAL.pants));
+        thigh.position.set(x, 0.62, 0.02);
+        thigh.name = "Thigh";
+        g.add(thigh);
+
+        const calf = new THREE.Mesh(B(0.16, 0.42, 0.16), mat(PAL.pantsShadow));
+        calf.position.set(x, 0.22, 0.01);
+        calf.name = "Calf";
+        g.add(calf);
+
+        const shoeGrp = new THREE.Group();
+        shoeGrp.name = "Shoe";
+        shoeGrp.position.set(x, 0.04, 0.04);
+        const upper = new THREE.Mesh(B(0.14, 0.06, 0.26), mat(PAL.shoe));
+        upper.position.set(0, 0.02, 0.02);
+        const toe = new THREE.Mesh(B(0.12, 0.05, 0.1), mat(PAL.shoe));
+        toe.position.set(0, 0.025, 0.16);
+        const sole = new THREE.Mesh(B(0.13, 0.02, 0.28), mat(PAL.sole));
+        sole.position.set(0, -0.02, 0.02);
+        shoeGrp.add(upper, toe, sole);
+        g.add(shoeGrp);
+
+        return g;
+      }
+
+      const grpLegL = leg(-1);
+      const grpLegR = leg(1);
+      root.add(grpLegL, grpLegR);
+
+      // --- Hips / belt ---------------------------------------------------------
+      const grpHips = new THREE.Group();
+      grpHips.name = "Hips";
+      const hip = new THREE.Mesh(B(0.38, 0.12, 0.22), mat(PAL.pants));
+      hip.position.set(0, 0.88, -0.02);
+      grpHips.add(hip);
+      const belt = new THREE.Mesh(B(0.36, 0.04, 0.21), mat(PAL.belt));
+      belt.position.set(0, 0.94, -0.02);
+      grpHips.add(belt);
+      const buckle = new THREE.Mesh(B(0.05, 0.05, 0.03), mat(PAL.buckle));
+      buckle.position.set(0, 0.94, 0.12);
+      grpHips.add(buckle);
+      root.add(grpHips);
+
+      // --- Torso (grpTorso): exaggerated block jacket + shirt read -------------
+      const grpTorso = new THREE.Group();
+      grpTorso.name = "Torso";
+
+      const tee = new THREE.Mesh(B(0.22, 0.22, 0.12), mat(PAL.tee));
+      tee.position.set(0, 1.12, 0.04);
+      grpTorso.add(tee);
+
+      const shirtL = new THREE.Mesh(B(0.12, 0.32, 0.04), mat(PAL.plaid));
+      shirtL.position.set(-0.11, 1.08, 0.11);
+      shirtL.rotation.z = 0.08;
+      grpTorso.add(shirtL);
+      const shirtR = new THREE.Mesh(B(0.12, 0.32, 0.04), mat(PAL.plaid));
+      shirtR.position.set(0.11, 1.08, 0.11);
+      shirtR.rotation.z = -0.08;
+      grpTorso.add(shirtR);
+      const plaidStripeL = new THREE.Mesh(B(0.02, 0.28, 0.02), mat(PAL.plaidLine));
+      plaidStripeL.position.set(-0.11, 1.08, 0.13);
+      grpTorso.add(plaidStripeL);
+      const plaidStripeR = new THREE.Mesh(B(0.02, 0.28, 0.02), mat(PAL.plaidLine));
+      plaidStripeR.position.set(0.11, 1.08, 0.13);
+      grpTorso.add(plaidStripeR);
+
+      const jacketCore = new THREE.Mesh(B(0.34, 0.4, 0.2), mat(PAL.jacket));
+      jacketCore.position.set(0, 1.14, -0.02);
+      grpTorso.add(jacketCore);
+      const jacketL = new THREE.Mesh(B(0.08, 0.38, 0.18), mat(PAL.jacketHi));
+      jacketL.position.set(-0.2, 1.14, 0);
+      grpTorso.add(jacketL);
+      const jacketR = new THREE.Mesh(B(0.08, 0.38, 0.18), mat(PAL.jacketHi));
+      jacketR.position.set(0.2, 1.14, 0);
+      grpTorso.add(jacketR);
+      const collar = new THREE.Mesh(B(0.2, 0.06, 0.12), mat(PAL.jacketHi));
+      collar.position.set(0, 1.32, 0.06);
+      collar.rotation.x = -0.25;
+      grpTorso.add(collar);
+
+      root.add(grpTorso);
+
+      // --- Arms (grpArmL includes brief bag) -----------------------------------
+      function arm(side) {
+        const g = new THREE.Group();
+        const sx = side;
+        g.name = sx < 0 ? "Arm_L" : "Arm_R";
+
+        const shoulder = new THREE.Vector3(sx * 0.22, 1.32, 0);
+        const upper = new THREE.Mesh(B(0.12, 0.3, 0.12), mat(PAL.jacket));
+        upper.position.copy(shoulder).add(new THREE.Vector3(sx * 0.08, -0.14, 0.04));
+        upper.rotation.z = sx * -0.15;
+        upper.name = "UpperArm";
+        g.add(upper);
+
+        const fore = new THREE.Mesh(B(0.1, 0.28, 0.1), mat(PAL.plaid));
+        fore.position.copy(shoulder).add(new THREE.Vector3(sx * 0.2, -0.38, 0.08));
+        fore.rotation.z = sx * -0.08;
+        fore.name = "Forearm";
+        g.add(fore);
+
+        const hand = new THREE.Mesh(B(0.08, 0.1, 0.08), mat(PAL.skin));
+        hand.position.copy(shoulder).add(new THREE.Vector3(sx * 0.26, -0.58, 0.1));
+        hand.name = "Hand";
+        g.add(hand);
+
+        return { g, hand };
+      }
+
+      const left = arm(-1);
+      const right = arm(1);
+      root.add(left.g, right.g);
+
+      const grpBag = new THREE.Group();
+      grpBag.name = "Bag";
+      grpBag.position.copy(left.hand.position);
+      grpBag.position.y -= 0.05;
+      grpBag.position.x -= 0.02;
+      grpBag.position.z += 0.06;
+      const bagBody = new THREE.Mesh(B(0.22, 0.16, 0.12), mat(PAL.bag));
+      bagBody.name = "BagBody";
+      const bagFlap = new THREE.Mesh(B(0.2, 0.04, 0.11), mat(PAL.bag));
+      bagFlap.position.set(0, 0.09, 0.01);
+      const strap = new THREE.Mesh(B(0.04, 0.14, 0.04), mat(PAL.bagStrap));
+      strap.position.set(0.08, 0.12, 0);
+      grpBag.add(bagBody, bagFlap, strap);
+      left.g.add(grpBag);
+
+      // --- Neck + head (grpHead) -----------------------------------------------
+      const grpNeck = new THREE.Group();
+      grpNeck.name = "Neck";
+      const neck = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.055, 0.06, 0.14, 6, 1),
+        mat(PAL.skin)
+      );
+      neck.position.set(0, 1.42, 0);
+      grpNeck.add(neck);
+      root.add(grpNeck);
+
+      const grpHead = new THREE.Group();
+      grpHead.name = "Head";
+      const head = new THREE.Mesh(B(0.2, 0.24, 0.18), mat(PAL.skin));
+      head.position.set(0, 1.58, 0.02);
+      grpHead.add(head);
+      const eyeL = new THREE.Mesh(B(0.05, 0.02, 0.02), mat(0x2a2420));
+      eyeL.position.set(-0.05, 1.6, 0.1);
+      const eyeR = new THREE.Mesh(B(0.05, 0.02, 0.02), mat(0x2a2420));
+      eyeR.position.set(0.05, 1.6, 0.1);
+      grpHead.add(eyeL, eyeR);
+      root.add(grpHead);
+
+      // --- Hair (grpHair): simple slabs, middle-part read ----------------------
+      const grpHair = new THREE.Group();
+      grpHair.name = "Hair";
+      const top = new THREE.Mesh(B(0.2, 0.06, 0.2), mat(PAL.hair));
+      top.position.set(0, 1.72, 0);
+      const sideL = new THREE.Mesh(B(0.05, 0.14, 0.16), mat(PAL.hair));
+      sideL.position.set(-0.1, 1.62, 0.02);
+      const sideR = new THREE.Mesh(B(0.05, 0.14, 0.16), mat(PAL.hair));
+      sideR.position.set(0.1, 1.62, 0.02);
+      const back = new THREE.Mesh(B(0.18, 0.16, 0.1), mat(PAL.hair));
+      back.position.set(0, 1.6, -0.1);
+      grpHair.add(top, sideL, sideR, back);
+      root.add(grpHair);
+
+      root.position.y = 0;
+      return root;
+    }
+
+    const character = buildUrbanNPC();
+    scene.add(character);
+
+    // --- Idle animation (subtle) -----------------------------------------------
+    const clock = new THREE.Clock();
+    function animate() {
+      requestAnimationFrame(animate);
+      const t = clock.getElapsedTime();
+      character.rotation.y = Math.sin(t * 0.65) * 0.06;
+      character.position.y = Math.sin(t * 2.1) * 0.018;
+      const sway = Math.sin(t * 1.4) * 0.03;
+      character.getObjectByName("Torso").rotation.z = sway;
+      character.getObjectByName("Arm_L").rotation.z = sway * 0.5;
+      character.getObjectByName("Arm_R").rotation.z = -sway * 0.5;
+
+      controls.update();
+      renderer.render(scene, camera);
+    }
+    animate();
+
+    window.addEventListener("resize", () => {
+      camera.aspect = wrap.clientWidth / wrap.clientHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(wrap.clientWidth, wrap.clientHeight);
+    });
+  </script>
+</body>
+</html>

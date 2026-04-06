@@ -1,0 +1,2469 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Seoul Exhibition — Virtual Space</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; overflow: hidden; font-family: system-ui, sans-serif; }
+    #canvas-wrap { width: 100%; height: 100%; display: block; }
+    #overlay {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(12, 12, 14, 0.92);
+      color: #e8e6e3;
+      z-index: 10;
+      transition: opacity 0.5s ease;
+      pointer-events: auto;
+    }
+    #overlay.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+    #overlay .panel {
+      max-width: 28rem;
+      padding: 2rem;
+      text-align: center;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 4px;
+      background: rgba(255, 255, 255, 0.03);
+    }
+    #overlay h1 {
+      font-size: 1.25rem;
+      font-weight: 500;
+      letter-spacing: 0.02em;
+      margin-bottom: 0.75rem;
+    }
+    #overlay p {
+      font-size: 0.9rem;
+      line-height: 1.55;
+      color: rgba(232, 230, 227, 0.75);
+      margin-bottom: 1.25rem;
+    }
+    #overlay .cta {
+      font-size: 0.85rem;
+      color: #c4a574;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+    #hud {
+      position: fixed;
+      bottom: 1rem;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 0.75rem;
+      color: rgba(0, 0, 0, 0.35);
+      z-index: 5;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.4s ease;
+    }
+    #hud.visible { opacity: 1; }
+    #interact-hint {
+      position: fixed;
+      bottom: 2.35rem;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 0.78rem;
+      color: rgba(0, 0, 0, 0.5);
+      z-index: 6;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.22s ease;
+      white-space: nowrap;
+    }
+    #interact-hint.visible { opacity: 1; }
+    #speech-bubble {
+      position: fixed;
+      left: 0;
+      top: 0;
+      z-index: 7;
+      max-width: min(22rem, calc(100vw - 2rem));
+      padding: 0.6rem 0.85rem 0.7rem;
+      background: #fff;
+      border: 1px solid rgba(0, 0, 0, 0.1);
+      border-radius: 14px;
+      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.14);
+      pointer-events: none;
+      opacity: 0;
+      transform: translate(-50%, calc(-100% - 14px));
+      transition: opacity 0.2s ease;
+    }
+    #speech-bubble.visible { opacity: 1; }
+    #speech-bubble p {
+      font-size: 0.82rem;
+      line-height: 1.5;
+      color: #1a1a1a;
+      margin: 0;
+      white-space: normal;
+    }
+    #speech-bubble::after {
+      content: "";
+      position: absolute;
+      bottom: -9px;
+      left: 50%;
+      margin-left: -9px;
+      border: 9px solid transparent;
+      border-top-color: #fff;
+      filter: drop-shadow(0 2px 1px rgba(0, 0, 0, 0.06));
+    }
+    #wanderer-nameplate {
+      position: fixed;
+      left: 0;
+      top: 0;
+      z-index: 7;
+      font-size: 0.88rem;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      color: #fff;
+      background: rgba(20, 20, 24, 0.78);
+      padding: 0.22rem 0.65rem 0.28rem;
+      border-radius: 6px;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      pointer-events: none;
+      opacity: 0;
+      transform: translate(-50%, calc(-100% - 6px));
+      transition: opacity 0.35s ease;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
+    }
+    #wanderer-nameplate.visible { opacity: 1; }
+    #imac-browser-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 24;
+      background: rgba(10, 10, 12, 0.42);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.35s ease;
+    }
+    #imac-browser-backdrop.visible {
+      opacity: 1;
+      pointer-events: auto;
+    }
+    #imac-browser-chrome {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 28;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      padding: 0.5rem 0.75rem;
+      border-bottom: 2px solid #000;
+      background: #fff;
+      font-size: 0.78rem;
+      color: rgba(0, 0, 0, 0.55);
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.25s ease;
+      box-shadow: 0 2px 12px rgba(0, 0, 0, 0.08);
+    }
+    #imac-browser-chrome.visible {
+      opacity: 1;
+      pointer-events: auto;
+    }
+    #imac-live-shell {
+      position: fixed;
+      left: 0;
+      top: 0;
+      width: 320px;
+      height: 240px;
+      z-index: 27;
+      overflow: hidden;
+      box-sizing: border-box;
+      border: 2px solid #000;
+      background: #fff;
+      pointer-events: auto;
+      box-shadow: 0 12px 40px rgba(0, 0, 0, 0.25);
+      visibility: hidden;
+    }
+    #imac-browser-close {
+      font: inherit;
+      font-size: 0.75rem;
+      padding: 0.35rem 0.75rem;
+      cursor: pointer;
+      background: #fff;
+      color: #111;
+      border: 2px solid #000;
+      border-radius: 2px;
+    }
+    #imac-browser-close:hover {
+      background: #f4f4f4;
+    }
+    #imac-browser-iframe {
+      display: block;
+      width: 100%;
+      height: 100%;
+      border: 0;
+      background: #fff;
+    }
+  </style>
+</head>
+<body>
+  <div id="canvas-wrap"></div>
+  <div id="overlay">
+    <div class="panel">
+      <h1>Virtual exhibition space</h1>
+      <p>
+        You start on open ground near the entrance; a poster marks the exhibition. Walk up — the
+        sliding doors open automatically. Use <strong>W A S D</strong> and the mouse to move and look.
+        Press <strong>Esc</strong> to release the cursor. <strong>Space</strong> jumps.
+      </p>
+      <p class="cta">Click to begin</p>
+    </div>
+  </div>
+  <div id="interact-hint">Look at the visitor — <strong>E</strong> to talk</div>
+  <div id="speech-bubble" aria-hidden="true"><p id="speech-bubble-text"></p></div>
+  <div id="wanderer-nameplate" aria-hidden="true">555</div>
+  <div id="hud">
+    W A S D · Space · mouse · Esc · E — iMac or visitor · M — exhibition music
+  </div>
+  <div id="imac-browser-backdrop" aria-hidden="true"></div>
+  <div id="imac-browser-chrome" aria-hidden="true">
+    <span>Human Love Font — humanlovefont.github.io</span>
+    <button type="button" id="imac-browser-close">Back to gallery</button>
+  </div>
+  <div id="imac-live-shell" aria-hidden="true">
+    <iframe
+      id="imac-browser-iframe"
+      title="Human Love Font"
+      src="about:blank"
+      sandbox="allow-scripts allow-same-origin allow-popups allow-forms"
+    ></iframe>
+  </div>
+  <!-- Exhibition music: add gallery/exhibition-music.wav (or change EXHIBITION_MUSIC_URL in script). -->
+  <audio id="gallery-music-track" loop playsinline hidden></audio>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+  <script type="module">
+    import * as THREE from "three";
+    import { PointerLockControls } from "three/addons/controls/PointerLockControls.js";
+
+    // Room size in meters (adjust to match your Seoul venue)
+    const ROOM = { width: 14, depth: 10, height: 3.2 };
+    const DOOR_WIDTH = 2.8;
+    const PLAIN_SIZE = 900;
+    /** How far south of the building you begin (meters). */
+    const START_DISTANCE = 14;
+    const DOOR_TRIGGER_RADIUS = 6.2;
+    const DOOR_SLIDE = 1.15;
+    /**
+     * Images live in the folder "gallery/" next to index.html.
+     * Edit gallery/manifest.json:
+     *   "poster" → outside image only (default poster1.jpg in gallery/).
+     *   Inside text panel → EXHIBITION.info in this file (north wall).
+     *   "files"  → list of filenames for inside the room; order on walls = sort by name (01-a.jpg, 02-b.jpg…).
+     * Optional: set EXHIBITION.posterImageUrl below to a path like "gallery/banner.jpg" — overrides manifest poster.
+     * Serve with a local server (not file://) so images load.
+     */
+    const GALLERY_FOLDER = "gallery";
+
+    const overlay = document.getElementById("overlay");
+    const hud = document.getElementById("hud");
+    const imacBrowserBackdrop = document.getElementById("imac-browser-backdrop");
+    const imacBrowserChrome = document.getElementById("imac-browser-chrome");
+    const imacBrowserIframe = document.getElementById("imac-browser-iframe");
+    const imacBrowserCloseBtn = document.getElementById("imac-browser-close");
+    const imacLiveShellEl = document.getElementById("imac-live-shell");
+    const EXHIBITION_MUSIC_URL = "gallery/exhibition-music.wav";
+    const exhibitionMusicAbsHref = new URL(
+      EXHIBITION_MUSIC_URL,
+      window.location.href
+    ).href;
+    const galleryMusicTrackEl = document.getElementById("gallery-music-track");
+
+    function preloadExhibitionMusicWav() {
+      if (!galleryMusicTrackEl || galleryMusicTrackEl.dataset.preloadWav) return;
+      galleryMusicTrackEl.dataset.preloadWav = "1";
+      galleryMusicTrackEl.src = exhibitionMusicAbsHref;
+      galleryMusicTrackEl.load();
+    }
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0xffffff);
+
+    const camera = new THREE.PerspectiveCamera(
+      60,
+      window.innerWidth / window.innerHeight,
+      0.5,
+      2500
+    );
+    const halfW = ROOM.width / 2;
+    const halfD = ROOM.depth / 2;
+    const t = 0.08;
+    const iz1 = halfD - t / 2;
+    const plainHalf = PLAIN_SIZE / 2;
+    const eyeHeight = 1.6;
+    const margin = 0.4;
+    camera.position.set(0, eyeHeight, halfD + START_DISTANCE);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    document.getElementById("canvas-wrap").appendChild(renderer.domElement);
+
+    const controls = new PointerLockControls(camera, document.body);
+    let imacBrowseOpen = false;
+    let imacZoomAnimating = false;
+    let playerVisitedImac = false;
+
+    overlay.addEventListener("click", () => {
+      preloadExhibitionMusicWav();
+      controls.lock();
+    });
+
+    controls.addEventListener("lock", () => {
+      preloadExhibitionMusicWav();
+      overlay.classList.add("hidden");
+      hud.classList.add("visible");
+    });
+    controls.addEventListener("unlock", () => {
+      if (imacBrowseOpen || imacZoomAnimating) return;
+      overlay.classList.remove("hidden");
+      hud.classList.remove("visible");
+    });
+
+    const lineMat = new THREE.LineBasicMaterial({
+      color: 0x000000,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -1,
+    });
+
+    const wallMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+    const floorMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+    // Make ceiling visible when looking up from inside.
+    const ceilingMat = new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide });
+
+    const h = ROOM.height;
+    const doorHalf = DOOR_WIDTH / 2;
+    /** Door center along the south wall: 0 = west end, 1 = east end (here: west / “left” side). */
+    const DOOR_POSITION_ALONG_WALL = 0.25;
+    const doorCenterX =
+      -halfW + DOOR_POSITION_ALONG_WALL * (2 * halfW);
+    const doorOpenX0 = doorCenterX - doorHalf;
+    const doorOpenX1 = doorCenterX + doorHalf;
+
+    function addWallAlongX(z, width, centerX) {
+      const g = new THREE.BoxGeometry(width, h, t);
+      const m = new THREE.Mesh(g, wallMat);
+      m.position.set(centerX, h / 2, z);
+      scene.add(m);
+    }
+    function addWallAlongZ(x, depthZ, centerZ) {
+      const g = new THREE.BoxGeometry(t, h, depthZ);
+      const m = new THREE.Mesh(g, wallMat);
+      m.position.set(x, h / 2, centerZ);
+      scene.add(m);
+    }
+
+    addWallAlongX(-halfD, ROOM.width, 0);
+    const southLeftW = doorOpenX0 + halfW;
+    const southRightW = halfW - doorOpenX1;
+    const southLeftCx = (-halfW + doorOpenX0) / 2;
+    const southRightCx = (doorOpenX1 + halfW) / 2;
+    addWallAlongX(halfD, southLeftW, southLeftCx);
+    addWallAlongX(halfD, southRightW, southRightCx);
+    addWallAlongZ(-halfW, ROOM.depth, 0);
+    addWallAlongZ(halfW, ROOM.depth, 0);
+
+    const ground = new THREE.Mesh(
+      new THREE.PlaneGeometry(PLAIN_SIZE, PLAIN_SIZE),
+      floorMat
+    );
+    ground.rotation.x = -Math.PI / 2;
+    scene.add(ground);
+
+    // Dutch (gambrel) roof: two pitches per side — steep lower slope, shallower upper to the ridge.
+    // Ridge runs along room depth (Z); north/south ends are pentagonal gables.
+    const roofRise = 1.45;
+    const kneeX = halfW * 0.42; // horizontal distance from center to knee (break between pitches)
+    const kneeY = h + roofRise * 0.68; // most lift on the steep lower segment
+    const peakY = h + roofRise;
+    const z0 = -halfD;
+    const z1 = halfD;
+
+    const roofGroup = new THREE.Group();
+    roofGroup.position.set(0, 0, 0);
+
+    function addCeilingQuad(x1, y1, x2, y2) {
+      const pos = new Float32Array([
+        x1,
+        y1,
+        z0,
+        x2,
+        y2,
+        z0,
+        x2,
+        y2,
+        z1,
+        x1,
+        y1,
+        z0,
+        x2,
+        y2,
+        z1,
+        x1,
+        y1,
+        z1,
+      ]);
+      const g = new THREE.BufferGeometry();
+      g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+      g.computeVertexNormals();
+      roofGroup.add(new THREE.Mesh(g, ceilingMat));
+      const outline = new THREE.BufferGeometry().setFromPoints([
+        new THREE.Vector3(x1, y1, z0),
+        new THREE.Vector3(x2, y2, z0),
+        new THREE.Vector3(x2, y2, z1),
+        new THREE.Vector3(x1, y1, z1),
+        new THREE.Vector3(x1, y1, z0),
+      ]);
+      roofGroup.add(new THREE.LineSegments(outline, lineMat));
+    }
+
+    // West half: eave → knee → ridge
+    addCeilingQuad(-halfW, h, -kneeX, kneeY);
+    addCeilingQuad(-kneeX, kneeY, 0, peakY);
+    // East half (mirror in X)
+    addCeilingQuad(halfW, h, kneeX, kneeY);
+    addCeilingQuad(kneeX, kneeY, 0, peakY);
+
+    // Knee/break lines parallel to ridge (full depth)
+    roofGroup.add(
+      new THREE.LineSegments(
+        new THREE.BufferGeometry().setFromPoints([
+          new THREE.Vector3(-kneeX, kneeY, z0),
+          new THREE.Vector3(-kneeX, kneeY, z1),
+          new THREE.Vector3(kneeX, kneeY, z0),
+          new THREE.Vector3(kneeX, kneeY, z1),
+        ]),
+        lineMat
+      )
+    );
+
+    function addDutchGable(z, flip) {
+      const inset = 0.05;
+      const zz = z + (flip ? -inset : inset);
+      const baseL = new THREE.Vector3(-halfW, h, zz);
+      const kneeL = new THREE.Vector3(-kneeX, kneeY, zz);
+      const peak = new THREE.Vector3(0, peakY, zz);
+      const kneeR = new THREE.Vector3(kneeX, kneeY, zz);
+      const baseR = new THREE.Vector3(halfW, h, zz);
+      const g = new THREE.BufferGeometry();
+      const fan = flip
+        ? [
+            peak,
+            baseR,
+            kneeR,
+            peak,
+            kneeR,
+            kneeL,
+            peak,
+            kneeL,
+            baseL,
+            peak,
+            baseL,
+            baseR,
+          ]
+        : [
+            peak,
+            baseL,
+            kneeL,
+            peak,
+            kneeL,
+            kneeR,
+            peak,
+            kneeR,
+            baseR,
+            peak,
+            baseR,
+            baseL,
+          ];
+      const pts = [];
+      for (const p of fan) pts.push(p.x, p.y, p.z);
+      g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(pts), 3));
+      g.computeVertexNormals();
+      roofGroup.add(new THREE.Mesh(g, ceilingMat));
+      const border = new THREE.BufferGeometry().setFromPoints([
+        baseL,
+        kneeL,
+        kneeL,
+        peak,
+        peak,
+        kneeR,
+        kneeR,
+        baseR,
+        baseR,
+        baseL,
+      ]);
+      roofGroup.add(new THREE.LineSegments(border, lineMat));
+    }
+    addDutchGable(-halfD, false);
+    addDutchGable(halfD, true);
+
+    // Single conservation-style roof window: white surfaces + black outlines (gallery line-art look).
+    const rooflightInset = 0.022;
+    const rlHalfAlongSlope = 0.68;
+    const rlHalfAlongRidge = 0.82;
+    const rlFrameW = 0.06;
+
+    (function addSingleRooflight() {
+      const t = 0.52;
+      const zCenter = 0;
+      const p = {
+        x: -kneeX + t * kneeX,
+        y: kneeY + t * (peakY - kneeY),
+      };
+      const u = new THREE.Vector3(kneeX, peakY - kneeY, 0).normalize();
+      const v = new THREE.Vector3(0, 0, 1);
+      const w = new THREE.Vector3().crossVectors(u, v).normalize();
+
+      const unit = new THREE.Group();
+      unit.position.set(
+        p.x + w.x * rooflightInset,
+        p.y + w.y * rooflightInset,
+        zCenter
+      );
+      unit.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(u, v, w));
+
+      const fz = 0.018;
+      const ix = rlHalfAlongSlope - rlFrameW;
+      const iy = rlHalfAlongRidge - rlFrameW;
+
+      function barAlongY(x0, halfLenY, thick) {
+        const g = new THREE.BoxGeometry(thick, halfLenY * 2, 0.012);
+        const b = new THREE.Mesh(g, ceilingMat);
+        b.position.set(x0, 0, fz);
+        unit.add(b);
+        unit.add(new THREE.LineSegments(new THREE.EdgesGeometry(g), lineMat));
+      }
+      function barAlongX(y0, halfLenX, thick) {
+        const g = new THREE.BoxGeometry(halfLenX * 2, thick, 0.012);
+        const b = new THREE.Mesh(g, ceilingMat);
+        b.position.set(0, y0, fz);
+        unit.add(b);
+        unit.add(new THREE.LineSegments(new THREE.EdgesGeometry(g), lineMat));
+      }
+
+      barAlongY(-rlHalfAlongSlope + rlFrameW / 2, rlHalfAlongRidge, rlFrameW);
+      barAlongY(rlHalfAlongSlope - rlFrameW / 2, rlHalfAlongRidge, rlFrameW);
+      barAlongX(-rlHalfAlongRidge + rlFrameW / 2, rlHalfAlongSlope, rlFrameW);
+      barAlongX(rlHalfAlongRidge - rlFrameW / 2, rlHalfAlongSlope, rlFrameW);
+
+      const glassGeo = new THREE.PlaneGeometry(ix * 2, iy * 2);
+      const glass = new THREE.Mesh(glassGeo, ceilingMat);
+      glass.position.z = fz + 0.004;
+      unit.add(glass);
+      unit.add(new THREE.LineSegments(new THREE.EdgesGeometry(glassGeo), lineMat));
+
+      const barT = 0.024;
+      barAlongY(-ix / 3, iy * 0.92, barT);
+      barAlongY(ix / 3, iy * 0.92, barT);
+      barAlongX(-iy / 3, ix * 0.92, barT);
+      barAlongX(iy / 3, ix * 0.92, barT);
+
+      roofGroup.add(unit);
+    })();
+
+    scene.add(roofGroup);
+
+    const doorMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+    const doorZ = halfD - t / 2 + 0.04;
+    const panelW = DOOR_WIDTH / 2 - 0.05;
+    const panelH = h * 0.94;
+    const doorGroup = new THREE.Group();
+    doorGroup.position.set(doorCenterX, panelH / 2 + 0.08, doorZ);
+    const leftDoor = new THREE.Mesh(
+      new THREE.BoxGeometry(panelW, panelH, 0.07),
+      doorMat
+    );
+    leftDoor.position.x = -DOOR_WIDTH / 4;
+    const rightDoor = new THREE.Mesh(
+      new THREE.BoxGeometry(panelW, panelH, 0.07),
+      doorMat
+    );
+    rightDoor.position.x = DOOR_WIDTH / 4;
+    doorGroup.add(leftDoor, rightDoor);
+    for (const mesh of [leftDoor, rightDoor]) {
+      const edges = new THREE.LineSegments(
+        new THREE.EdgesGeometry(mesh.geometry),
+        lineMat
+      );
+      mesh.add(edges);
+    }
+    scene.add(doorGroup);
+
+    // Round table + iMac west of the sliding door; pineapple on table (white + black outlines).
+    const tableSurfaceY = 0.74;
+    const tableTopR = 0.52;
+    const tableTopThick = 0.036;
+    const tableX = doorOpenX0 - tableTopR - 0.28;
+    const tableZ = halfD - 0.72;
+    const tableGroup = new THREE.Group();
+    tableGroup.position.set(tableX, 0, tableZ);
+
+    const topGeo = new THREE.CylinderGeometry(
+      tableTopR,
+      tableTopR,
+      tableTopThick,
+      48
+    );
+    const tableTop = new THREE.Mesh(topGeo, wallMat);
+    tableTop.position.y = tableSurfaceY - tableTopThick / 2;
+    tableTop.add(new THREE.LineSegments(new THREE.EdgesGeometry(topGeo), lineMat));
+    tableGroup.add(tableTop);
+
+    const stemH = tableSurfaceY - tableTopThick - 0.1;
+    const stemGeo = new THREE.CylinderGeometry(0.072, 0.088, stemH, 20);
+    const stem = new THREE.Mesh(stemGeo, wallMat);
+    stem.position.y = 0.1 + stemH / 2;
+    stem.add(new THREE.LineSegments(new THREE.EdgesGeometry(stemGeo), lineMat));
+    tableGroup.add(stem);
+
+    const baseGeo = new THREE.CylinderGeometry(0.26, 0.3, 0.045, 28);
+    const basePlinth = new THREE.Mesh(baseGeo, wallMat);
+    basePlinth.position.y = 0.045 / 2;
+    basePlinth.add(new THREE.LineSegments(new THREE.EdgesGeometry(baseGeo), lineMat));
+    tableGroup.add(basePlinth);
+
+    const imacPromptCanvas = document.createElement("canvas");
+    imacPromptCanvas.width = 1024;
+    imacPromptCanvas.height = 768;
+    const imacPromptCtx = imacPromptCanvas.getContext("2d");
+    function drawImacPromptCanvas() {
+      const cw = imacPromptCanvas.width;
+      const ch = imacPromptCanvas.height;
+      imacPromptCtx.fillStyle = "#ffffff";
+      imacPromptCtx.fillRect(0, 0, cw, ch);
+      imacPromptCtx.strokeStyle = "#000000";
+      imacPromptCtx.lineWidth = 10;
+      imacPromptCtx.strokeRect(32, 32, cw - 64, ch - 64);
+      imacPromptCtx.fillStyle = "#111111";
+      imacPromptCtx.font =
+        '600 78px system-ui, -apple-system, "Segoe UI", sans-serif';
+      imacPromptCtx.textAlign = "center";
+      imacPromptCtx.textBaseline = "middle";
+      imacPromptCtx.fillText("Interact with me", cw / 2, ch / 2 - 44);
+      imacPromptCtx.font =
+        '400 38px system-ui, -apple-system, "Segoe UI", sans-serif';
+      imacPromptCtx.fillStyle = "#444444";
+      imacPromptCtx.fillText("Press E — Human Love Font", cw / 2, ch / 2 + 56);
+    }
+    drawImacPromptCanvas();
+    const imacPromptTex = new THREE.CanvasTexture(imacPromptCanvas);
+    imacPromptTex.colorSpace = THREE.SRGBColorSpace;
+    imacPromptTex.minFilter = THREE.LinearFilter;
+    imacPromptTex.magFilter = THREE.LinearFilter;
+    imacPromptTex.generateMipmaps = false;
+
+    const imacScreenMat = new THREE.MeshBasicMaterial({
+      map: imacPromptTex,
+      side: THREE.DoubleSide,
+    });
+    const imacGroup = new THREE.Group();
+    imacGroup.position.set(0.1, tableSurfaceY, 0);
+    imacGroup.rotation.y = -Math.PI * 0.2;
+
+    const footGeo = new THREE.BoxGeometry(0.32, 0.018, 0.18);
+    const foot = new THREE.Mesh(footGeo, wallMat);
+    foot.position.set(0, 0.009, 0.04);
+    foot.add(new THREE.LineSegments(new THREE.EdgesGeometry(footGeo), lineMat));
+    imacGroup.add(foot);
+
+    const standGeo = new THREE.BoxGeometry(0.055, 0.2, 0.055);
+    const stand = new THREE.Mesh(standGeo, wallMat);
+    stand.position.set(0, 0.118, 0.04);
+    stand.add(new THREE.LineSegments(new THREE.EdgesGeometry(standGeo), lineMat));
+    imacGroup.add(stand);
+
+    const bezelW = 0.54;
+    const bezelH = 0.36;
+    const bezelD = 0.028;
+    const bezelGeo = new THREE.BoxGeometry(bezelW, bezelH, bezelD);
+    const bezel = new THREE.Mesh(bezelGeo, wallMat);
+    bezel.position.set(0, 0.118 + bezelH / 2 + 0.1, 0.02);
+    bezel.rotation.x = -0.11;
+    bezel.add(new THREE.LineSegments(new THREE.EdgesGeometry(bezelGeo), lineMat));
+    imacGroup.add(bezel);
+
+    const screenGeo = new THREE.PlaneGeometry(bezelW * 0.88, bezelH * 0.82);
+    const imacScreenMesh = new THREE.Mesh(screenGeo, imacScreenMat);
+    imacScreenMesh.name = "ImacScreen";
+    imacScreenMesh.position.set(0, 0, bezelD / 2 + 0.004);
+    bezel.add(imacScreenMesh);
+    bezel.add(new THREE.LineSegments(new THREE.EdgesGeometry(screenGeo), lineMat));
+
+    // Slightly larger plane in front of the glass for reliable raycasts (FrontSide misses from “behind”).
+    const imacHitGeo = new THREE.PlaneGeometry(bezelW * 0.92, bezelH * 0.86);
+    const imacHitMat = new THREE.MeshBasicMaterial({
+      color: 0xffffff,
+      transparent: true,
+      opacity: 0.001,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+    const imacHitMesh = new THREE.Mesh(imacHitGeo, imacHitMat);
+    imacHitMesh.name = "ImacHit";
+    imacHitMesh.position.set(0, 0, bezelD / 2 + 0.022);
+    bezel.add(imacHitMesh);
+
+    const imacPlaneHalfW = (bezelW * 0.88) / 2;
+    const imacPlaneHalfH = (bezelH * 0.82) / 2;
+    const imacScreenCornersLocal = [
+      new THREE.Vector3(-imacPlaneHalfW, -imacPlaneHalfH, 0),
+      new THREE.Vector3(imacPlaneHalfW, -imacPlaneHalfH, 0),
+      new THREE.Vector3(imacPlaneHalfW, imacPlaneHalfH, 0),
+      new THREE.Vector3(-imacPlaneHalfW, imacPlaneHalfH, 0),
+    ];
+    const imacProjScratch = new THREE.Vector3();
+
+    const pineappleGroup = new THREE.Group();
+    pineappleGroup.position.set(-0.32, tableSurfaceY, -0.08);
+
+    const fruitBodyGeo = new THREE.SphereGeometry(0.1, 12, 10);
+    const fruitBody = new THREE.Mesh(fruitBodyGeo, wallMat);
+    fruitBody.scale.set(1, 1.22, 1);
+    fruitBody.position.y = 0.118;
+    fruitBody.add(new THREE.LineSegments(new THREE.EdgesGeometry(fruitBodyGeo), lineMat));
+    pineappleGroup.add(fruitBody);
+
+    const crownCount = 8;
+    for (let i = 0; i < crownCount; i++) {
+      const a = (i / crownCount) * Math.PI * 2;
+      const leafGeo = new THREE.ConeGeometry(0.026, 0.095, 5);
+      const leaf = new THREE.Mesh(leafGeo, wallMat);
+      const rx = Math.cos(a) * 0.05;
+      const rz = Math.sin(a) * 0.05;
+      leaf.position.set(rx, 0.2, rz);
+      leaf.rotation.y = -a;
+      leaf.rotation.x = 0.42;
+      leaf.add(new THREE.LineSegments(new THREE.EdgesGeometry(leafGeo), lineMat));
+      pineappleGroup.add(leaf);
+    }
+    const crownTipGeo = new THREE.ConeGeometry(0.032, 0.11, 6);
+    const crownTip = new THREE.Mesh(crownTipGeo, wallMat);
+    crownTip.position.y = 0.228;
+    crownTip.add(new THREE.LineSegments(new THREE.EdgesGeometry(crownTipGeo), lineMat));
+    pineappleGroup.add(crownTip);
+
+    tableGroup.add(imacGroup);
+    tableGroup.add(pineappleGroup);
+    scene.add(tableGroup);
+
+    let doorOpen = 0;
+
+    const textureLoader = new THREE.TextureLoader();
+
+    // Many modern exports are huge (e.g. 18000×22500). Most GPUs can't upload that,
+    // which results in black textures. We downscale in-browser to a safe size.
+    const MAX_ART_TEX_SIZE = 4096;
+
+    async function downscaleTextureIfNeeded(tex, maxSize = MAX_ART_TEX_SIZE) {
+      const img = tex.image;
+      const iw = img?.width || 0;
+      const ih = img?.height || 0;
+      if (!iw || !ih) return tex;
+      const maxDim = Math.max(iw, ih);
+      if (maxDim <= maxSize) {
+        tex.colorSpace = THREE.SRGBColorSpace;
+        return tex;
+      }
+
+      const scale = maxSize / maxDim;
+      const tw = Math.max(1, Math.round(iw * scale));
+      const th = Math.max(1, Math.round(ih * scale));
+      let source = img;
+      // createImageBitmap tends to be more reliable for huge sources.
+      try {
+        if ("createImageBitmap" in window) {
+          source = await createImageBitmap(img, {
+            resizeWidth: tw,
+            resizeHeight: th,
+            resizeQuality: "high",
+          });
+        }
+      } catch (e) {
+        console.warn("createImageBitmap resize failed; falling back to canvas drawImage.", e);
+      }
+
+      const canvas = document.createElement("canvas");
+      canvas.width = tw;
+      canvas.height = th;
+      const ctx = canvas.getContext("2d");
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = "high";
+      ctx.drawImage(source, 0, 0, tw, th);
+
+      const out = new THREE.CanvasTexture(canvas);
+      out.colorSpace = THREE.SRGBColorSpace;
+      out.minFilter = THREE.LinearFilter;
+      out.magFilter = THREE.LinearFilter;
+      out.generateMipmaps = false;
+      out.needsUpdate = true;
+
+      try { if (source && source !== img && source.close) source.close(); } catch {}
+      try { tex.dispose(); } catch {}
+      console.warn(
+        `Downscaled texture ${iw}x${ih} → ${tw}x${th} (max ${maxSize})`
+      );
+      return out;
+    }
+
+    /** Outside: image-only poster by the door (aspect ratio from the image file). */
+    const EXHIBITION = {
+      /** If non-empty, overrides gallery/manifest.json "poster". */
+      posterImageUrl: "",
+      /** Max width / height (meters): image is scaled to fit inside, keeping original proportions. */
+      posterMaxWidth: 1.125,
+      posterMaxHeight: 2.1,
+      gapFromDoor: 0.65,
+      /** Nudge poster up (+) or down (−) from door vertical center (meters). */
+      posterLift: 0,
+      /** Text panel on the north wall inside the room. */
+      info: {
+        heading: "김종하 and 555Museum presents",
+        body:
+          "Edit this text in index.html (EXHIBITION.info).\n\nUse blank lines between paragraphs.",
+        width: 3,
+        height: 2.2,
+        centerY: 1.55,
+      },
+    };
+
+    const frameMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+
+    /** Outside sign by the door (rebuilt when texture loads). */
+    let exteriorPosterRoot = null;
+
+    function disposeExteriorPoster() {
+      if (!exteriorPosterRoot) return;
+      const seenGeo = new Set();
+      exteriorPosterRoot.traverse((obj) => {
+        if (obj.geometry && !seenGeo.has(obj.geometry)) {
+          seenGeo.add(obj.geometry);
+          obj.geometry.dispose();
+        }
+        const m = obj.material;
+        if (!m || m === lineMat || m === wallMat) return;
+        if (m.map) m.map.dispose();
+        m.dispose();
+      });
+      scene.remove(exteriorPosterRoot);
+      exteriorPosterRoot = null;
+    }
+
+    async function loadGalleryManifest() {
+      try {
+        const res = await fetch(`${GALLERY_FOLDER}/manifest.json`);
+        if (!res.ok) return { poster: "", files: [] };
+        const data = await res.json();
+        return {
+          poster: typeof data.poster === "string" ? data.poster : "",
+          files: Array.isArray(data.files) ? data.files : [],
+        };
+      } catch {
+        return { poster: "", files: [] };
+      }
+    }
+
+    // Respect manifest order (so you control which image goes in which slot).
+    function sortGalleryFilenames(files) {
+      return files.slice();
+    }
+
+    function getWallFrameSlots() {
+      const northZ = -halfD + t * 2;
+      const southZ = halfD - t * 2;
+      const eastX = halfW - t * 2;
+      const westX = -halfW + t * 2;
+      const slots = [];
+      // North wall: 3 pieces, proportionally spread out.
+      [-4.35, 0, 4.35].forEach((cx) => slots.push({ cx, cz: northZ, rotY: 0 }));
+      // West wall next: 1 centered piece, slightly larger.
+      slots.push({ cx: westX, cz: 0, rotY: Math.PI / 2, baseW: 1.9 });
+      // East wall next: 1 centered piece, slightly larger (opposite of west).
+      slots.push({ cx: eastX, cz: 0, rotY: -Math.PI / 2, baseW: 1.9 });
+
+      // South (door) wall last: custom layout
+      // - south1..south7: smaller, centered 2-row grid (top: 3, bottom: 4)
+      // - south8..south10: larger "feature" pieces for emphasis
+      //
+      // NOTE: Because we respect manifest order, these slots map 1:1 to files[5..].
+      const frameInset = 0.7;
+      const rightA = doorOpenX1 + frameInset;
+      const rightB = halfW - frameInset;
+      // We'll ONLY use the long right segment (no art on the small strip by the door).
+      // Split that wall into LEFT (grid) and RIGHT (featured) regions with a clear gap.
+      const rightSpan = Math.max(0.001, rightB - rightA);
+      // Give the featured trio more wall width.
+      // Keep just enough separation to read the two sections.
+      const splitX = rightA + rightSpan * 0.40; // grid left / featured right
+      const regionGap = 0.55; // visual separation between groups
+      const leftRegionA = rightA;
+      const leftRegionB = splitX - regionGap;
+      const rightRegionA = splitX + regionGap;
+      const rightRegionB = rightB;
+
+      const southCenterY = 1.58;
+      // Bring the two small rows closer together.
+      const rowOffset = 0.6;
+      const southTopY = southCenterY + rowOffset;
+      const southBotY = southCenterY - rowOffset;
+      const southMidY = southCenterY;
+
+      const smallW = 0.72;
+      const smallMaxH = 0.76;
+      // Make the featured trio larger (will still auto-shrink if region is tight).
+      const bigW = 3.05; // emphasized
+      const bigMaxH = 1.75;
+
+      const fitRowInRange = (count, w, a, b, margin, minGap = 0) => {
+        const span = Math.max(0.001, b - a);
+        const usable = Math.max(0.001, span - margin * 2);
+        // If the region is too tight, shrink width (and keep at least minGap).
+        const maxWThatFits =
+          count <= 1
+            ? usable
+            : (usable - minGap * (count - 1)) / Math.max(1, count);
+        const ww = Math.max(0.05, Math.min(w, maxWThatFits));
+        const gap =
+          count <= 1 ? 0 : Math.max(minGap, (usable - count * ww) / (count - 1));
+        const start = a + margin + ww / 2;
+        const xs = [];
+        for (let i = 0; i < count; i++) xs.push(start + i * (ww + gap));
+        return { xs, ww };
+      };
+
+      // Small grid rows (south1..south7): top 3, bottom 4 — on LEFT side.
+      {
+        const { xs, ww } = fitRowInRange(3, smallW, leftRegionA, leftRegionB, 0.25, 0.14);
+        for (const cx of xs) {
+          slots.push({ cx, cy: southTopY, cz: southZ, rotY: Math.PI, baseW: ww, maxH: smallMaxH });
+        }
+      }
+      {
+        const { xs, ww } = fitRowInRange(4, smallW, leftRegionA, leftRegionB, 0.25, 0.14);
+        for (const cx of xs) {
+          slots.push({ cx, cy: southBotY, cz: southZ, rotY: Math.PI, baseW: ww, maxH: smallMaxH });
+        }
+      }
+
+      // Bigger feature row (south8..south10) — on RIGHT side with clear margin.
+      {
+        // Give featured pieces more usable width (smaller margin) to emphasize them.
+        const { xs, ww } = fitRowInRange(3, bigW, rightRegionA, rightRegionB, 0.12, 0.22);
+        for (const cx of xs) {
+          slots.push({ cx, cy: southMidY, cz: southZ, rotY: Math.PI, baseW: ww, maxH: bigMaxH });
+        }
+      }
+
+      return slots;
+    }
+
+    function wrapTextLeft(ctx, text, x, y, maxWidth, lineHeight) {
+      const words = text.split(/\s+/);
+      let line = "";
+      let yy = y;
+      for (const w of words) {
+        const test = line + w + " ";
+        if (ctx.measureText(test).width > maxWidth && line) {
+          ctx.fillText(line.trim(), x, yy);
+          line = w + " ";
+          yy += lineHeight;
+        } else line = test;
+      }
+      ctx.fillText(line.trim(), x, yy);
+      return yy + lineHeight;
+    }
+
+    function makeInfoPanelTexture() {
+      const info = EXHIBITION.info;
+      const cw = 1200;
+      const ch = Math.max(200, Math.round(cw * (info.height / info.width)));
+      const canvas = document.createElement("canvas");
+      canvas.width = cw;
+      canvas.height = ch;
+      const ctx = canvas.getContext("2d");
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, cw, ch);
+      const pad = cw * 0.07;
+      const maxW = cw - pad * 2;
+      ctx.textAlign = "left";
+      ctx.textBaseline = "top";
+      let y = pad;
+      if (info.heading) {
+        ctx.fillStyle = "#0a0a0a";
+        ctx.font = `600 ${Math.round(cw * 0.042)}px system-ui, sans-serif`;
+        y = wrapTextLeft(ctx, info.heading, pad, y, maxW, Math.round(cw * 0.055));
+        y += cw * 0.025;
+      }
+      if (info.body) {
+        ctx.fillStyle = "#333333";
+        ctx.font = `${Math.round(cw * 0.028)}px system-ui, sans-serif`;
+        const lh = Math.round(cw * 0.04);
+        for (const para of info.body.split(/\n\n+/)) {
+          const t = para.trim();
+          if (!t) continue;
+          y = wrapTextLeft(ctx, t, pad, y, maxW, lh);
+          y += lh * 0.35;
+        }
+      }
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    function addExhibitionInfoPanel() {
+      const info = EXHIBITION.info;
+      if (!info || (!info.heading && !info.body)) return;
+      const northZ = -halfD + t * 2;
+      const frameT = 0.06;
+      const w = info.width;
+      const h = info.height;
+      const group = new THREE.Group();
+      group.position.set(0, info.centerY, northZ);
+      group.rotation.y = 0;
+
+      const borderGeo = new THREE.BoxGeometry(
+        w + frameT * 2,
+        h + frameT * 2,
+        frameT
+      );
+      const border = new THREE.Mesh(borderGeo, frameMat);
+      border.position.z = -frameT / 2;
+      group.add(border);
+      const borderLines = new THREE.LineSegments(
+        new THREE.EdgesGeometry(borderGeo),
+        lineMat
+      );
+      borderLines.position.copy(border.position);
+      group.add(borderLines);
+
+      const tex = makeInfoPanelTexture();
+      const mat = new THREE.MeshBasicMaterial({
+        color: 0xffffff,
+        map: tex,
+      });
+      const artGeo = new THREE.PlaneGeometry(w, h);
+      const art = new THREE.Mesh(artGeo, mat);
+      art.position.z = frameT * 0.51;
+      group.add(art);
+      const artLines = new THREE.LineSegments(
+        new THREE.EdgesGeometry(artGeo),
+        lineMat
+      );
+      artLines.position.copy(art.position);
+      group.add(artLines);
+
+      scene.add(group);
+    }
+
+    function addGalleryFrame(url, slot) {
+      const frameT = 0.06;
+      let baseW = typeof slot.baseW === "number" ? slot.baseW : 1.42;
+      const { cx, cz, rotY } = slot;
+      textureLoader.load(
+        url,
+        async (tex) => {
+          tex = await downscaleTextureIfNeeded(tex);
+          const iw = tex.image?.width;
+          const ih = tex.image?.height;
+          if (!iw || !ih) return;
+          const aspect = iw / ih;
+          let imgH = baseW / aspect;
+          // Optional per-slot max height (prevents rows from overlapping on tall art).
+          if (typeof slot.maxH === "number" && slot.maxH > 0 && imgH > slot.maxH) {
+            const s = slot.maxH / imgH;
+            baseW *= s;
+            imgH = slot.maxH;
+          }
+          const group = new THREE.Group();
+          const cy = typeof slot.cy === "number" ? slot.cy : 1.55;
+          group.position.set(cx, cy, cz);
+          group.rotation.y = rotY;
+
+          const borderGeo = new THREE.BoxGeometry(
+            baseW + frameT * 2,
+            imgH + frameT * 2,
+            frameT
+          );
+          const border = new THREE.Mesh(borderGeo, frameMat);
+          border.position.z = -frameT / 2;
+          group.add(border);
+          const borderLines = new THREE.LineSegments(
+            new THREE.EdgesGeometry(borderGeo),
+            lineMat
+          );
+          borderLines.position.copy(border.position);
+          group.add(borderLines);
+
+          const artMat = new THREE.MeshBasicMaterial({
+            color: 0xffffff,
+            map: tex,
+          });
+          const artGeo = new THREE.PlaneGeometry(baseW, imgH);
+          const art = new THREE.Mesh(artGeo, artMat);
+          art.position.z = frameT * 0.51;
+          group.add(art);
+          const artLines = new THREE.LineSegments(
+            new THREE.EdgesGeometry(artGeo),
+            lineMat
+          );
+          artLines.position.copy(art.position);
+          group.add(artLines);
+
+          scene.add(group);
+        },
+        undefined,
+        () => console.warn("Could not load gallery image:", url)
+      );
+    }
+
+    async function setupPosterAndGallery() {
+      const manifest = await loadGalleryManifest();
+      const files = sortGalleryFilenames(manifest.files);
+      const slots = getWallFrameSlots();
+
+      const posterPath =
+        EXHIBITION.posterImageUrl.trim() ||
+        (manifest.poster
+          ? `${GALLERY_FOLDER}/${manifest.poster.replace(/^\/+/, "")}`
+          : "");
+
+      const outerSouthZ = halfD + t / 2;
+      /** Pull sign clearly in front of the south wall (avoids z-fighting). */
+      const posterZOutset = 0.24;
+      const signFrameT = 0.07;
+      const zFront = signFrameT / 2 + 0.05;
+
+      function posterWorldSizeFromPixels(iw, ih) {
+        const maxW = EXHIBITION.posterMaxWidth;
+        const maxH = EXHIBITION.posterMaxHeight;
+        if (!iw || !ih) return { W: maxW, H: maxH };
+        const imageAspect = iw / ih;
+        const boxAspect = maxW / maxH;
+        if (imageAspect > boxAspect) {
+          return { W: maxW, H: maxW / imageAspect };
+        }
+        return { W: maxH * imageAspect, H: maxH };
+      }
+
+      function mountExteriorPoster(W, H, imageMat) {
+        disposeExteriorPoster();
+        imageMat.side = THREE.DoubleSide;
+        imageMat.transparent = false;
+
+        const signCenterX =
+          doorOpenX1 + EXHIBITION.gapFromDoor + W / 2;
+        const signGroup = new THREE.Group();
+        signGroup.name = "ExteriorPoster";
+        signGroup.position.set(
+          signCenterX,
+          panelH / 2 + 0.08 + EXHIBITION.posterLift,
+          outerSouthZ + posterZOutset
+        );
+
+        const signFrameGeo = new THREE.BoxGeometry(
+          W + signFrameT * 2,
+          H + signFrameT * 2,
+          signFrameT
+        );
+        const signFrame = new THREE.Mesh(signFrameGeo, wallMat);
+        signFrame.position.z = -signFrameT / 2 - 0.02;
+        signFrame.add(
+          new THREE.LineSegments(new THREE.EdgesGeometry(signFrameGeo), lineMat)
+        );
+        signGroup.add(signFrame);
+
+        const imageGeo = new THREE.PlaneGeometry(W, H);
+        const imageBoard = new THREE.Mesh(imageGeo, imageMat);
+        imageBoard.position.set(0, 0, zFront);
+        imageBoard.renderOrder = 1;
+        imageBoard.add(
+          new THREE.LineSegments(new THREE.EdgesGeometry(imageGeo), lineMat)
+        );
+        signGroup.add(imageBoard);
+
+        exteriorPosterRoot = signGroup;
+        scene.add(signGroup);
+      }
+
+      const defaultPosterSize = posterWorldSizeFromPixels(0, 0);
+      const placeholderMat = new THREE.MeshBasicMaterial({
+        color: 0xe2e2e2,
+        side: THREE.DoubleSide,
+      });
+
+      if (posterPath) {
+        mountExteriorPoster(
+          defaultPosterSize.W,
+          defaultPosterSize.H,
+          placeholderMat
+        );
+        textureLoader.load(
+          posterPath,
+          async (tex) => {
+            tex = await downscaleTextureIfNeeded(tex);
+            const iw = tex.image?.width || 0;
+            const ih = tex.image?.height || 0;
+            const { W, H } = posterWorldSizeFromPixels(iw, ih);
+            const imageMat = new THREE.MeshBasicMaterial({
+              color: 0xffffff,
+              map: tex,
+              side: THREE.DoubleSide,
+            });
+            mountExteriorPoster(W, H, imageMat);
+          },
+          undefined,
+          () => {
+            console.warn("Poster image failed to load:", posterPath);
+            mountExteriorPoster(
+              defaultPosterSize.W,
+              defaultPosterSize.H,
+              new THREE.MeshBasicMaterial({
+                color: 0xdddddd,
+                side: THREE.DoubleSide,
+              })
+            );
+          }
+        );
+      } else {
+        mountExteriorPoster(
+          defaultPosterSize.W,
+          defaultPosterSize.H,
+          new THREE.MeshBasicMaterial({
+            color: 0xeeeeee,
+            side: THREE.DoubleSide,
+          })
+        );
+      }
+
+      // (Disabled) Inside north-wall info panel.
+      // addExhibitionInfoPanel();
+
+      const n = Math.min(files.length, slots.length);
+      for (let i = 0; i < n; i++) {
+        const name = files[i].replace(/^\/+/, "");
+        if (!name || name.includes("..")) continue;
+        addGalleryFrame(`${GALLERY_FOLDER}/${name}`, slots[i]);
+      }
+      if (files.length > slots.length) {
+        console.warn(
+          `Gallery: ${files.length} files in manifest but only ${slots.length} wall slots — extra images are skipped.`
+        );
+      }
+    }
+
+    setupPosterAndGallery();
+
+    const ix0 = -halfW + t / 2;
+    const ix1 = halfW - t / 2;
+    const iz0 = -halfD + t / 2;
+    const yLo = 0.02;
+    const yHi = h - 0.02;
+    const pushSeg = (arr, ax, ay, az, bx, by, bz) => {
+      arr.push(ax, ay, az, bx, by, bz);
+    };
+    const ring = [];
+    const xJambE = doorCenterX + doorHalf;
+    const xJambW = doorCenterX - doorHalf;
+    for (const y of [yLo, yHi]) {
+      pushSeg(ring, ix0, y, iz0, ix1, y, iz0);
+      pushSeg(ring, ix1, y, iz0, ix1, y, iz1);
+      pushSeg(ring, ix1, y, iz1, xJambE, y, iz1);
+      pushSeg(ring, xJambW, y, iz1, ix0, y, iz1);
+      pushSeg(ring, ix0, y, iz1, ix0, y, iz0);
+    }
+    pushSeg(ring, ix0, yLo, iz0, ix0, yHi, iz0);
+    pushSeg(ring, ix1, yLo, iz0, ix1, yHi, iz0);
+    pushSeg(ring, ix1, yLo, iz1, ix1, yHi, iz1);
+    pushSeg(ring, ix0, yLo, iz1, ix0, yHi, iz1);
+    pushSeg(ring, xJambE, yLo, iz1, xJambE, yHi, iz1);
+    pushSeg(ring, xJambW, yLo, iz1, xJambW, yHi, iz1);
+    const outlineGeom = new THREE.BufferGeometry();
+    outlineGeom.setAttribute(
+      "position",
+      new THREE.Float32BufferAttribute(new Float32Array(ring), 3)
+    );
+    scene.add(new THREE.LineSegments(outlineGeom, lineMat));
+
+    const WANDER_MARGIN = 0.55;
+    const WANDER_SPEED = 0.85;
+    const wanderTarget = new THREE.Vector3();
+    let wanderPause = 0;
+    /** −1 = not talking; 0…length−1 = current dialogue line (NPC stands still and faces you). */
+    let wandererDialogueIndex = -1;
+    /** True after the player finishes the full introduction (last line dismissed). */
+    let wandererKnownByPlayer = false;
+    /** 555 walks toward the player to ask for help with music (after intro + iMac). */
+    let wandererApproachingPlayer = false;
+    /** −1 = not in music help dialogue; 0… lines while 555 asks about music. */
+    let musicHelpDialogueIndex = -1;
+    /** True after the player dismisses the last line of the music-help dialogue (M unlocks). */
+    let musicFollowupFinished = false;
+    /** Exhibition ambient is playing (Web Audio). */
+    let galleryMusicPlaying = false;
+
+    const WANDER_APPROACH_SPEED = 1.12;
+    const WANDER_APPROACH_STANDOFF = 1.22;
+    const WANDER_APPROACH_STOP_DIST = 0.38;
+    const wanderApproachGoal = new THREE.Vector3();
+    const wanderApproachForward = new THREE.Vector3();
+
+    const WANDERER_MUSIC_HELP = [
+      "Hey — sorry to catch you again!",
+      "I’ve been trying to get the exhibition music going, but it’s not turning on from my side.",
+      "Could you press **M** for me? That should start the hall’s ambient track. Thanks so much.",
+    ];
+
+    function pickWanderTarget() {
+      wanderTarget.set(
+        THREE.MathUtils.randFloat(-halfW + WANDER_MARGIN, halfW - WANDER_MARGIN),
+        0,
+        THREE.MathUtils.randFloat(-halfD + WANDER_MARGIN, halfD - WANDER_MARGIN)
+      );
+    }
+
+    /**
+     * PS2-era style urban NPC: rigid boxes, layered streetwear, bag, slab hair.
+     * MeshBasicMaterial matches the unlit gallery scene. Original design (not a likeness).
+     */
+    function buildUrbanWanderer() {
+      const root = new THREE.Group();
+      const M = (c) => new THREE.MeshBasicMaterial({ color: c });
+      const B = (w, h, d) => new THREE.BoxGeometry(w, h, d);
+
+      const PAL = {
+        jacket: 0x1c1c1c,
+        jacketHi: 0x2a2a2a,
+        plaid: 0xc4a882,
+        plaidLine: 0x4a3d32,
+        tee: 0x5a6b3a,
+        pants: 0xd8d0b8,
+        pantsShadow: 0xa89878,
+        belt: 0x3a2818,
+        buckle: 0x9a9a9a,
+        skin: 0xc49a7a,
+        hair: 0x1a1816,
+        shoe: 0x4a1810,
+        sole: 0x0a0a0a,
+        bag: 0x7a4420,
+        bagStrap: 0x2a2018,
+      };
+
+      function leg(side) {
+        const g = new THREE.Group();
+        g.name = side > 0 ? "Leg_R" : "Leg_L";
+        const x = side * 0.11;
+
+        const thigh = new THREE.Mesh(B(0.2, 0.44, 0.18), M(PAL.pants));
+        thigh.position.set(x, 0.62, 0.02);
+        g.add(thigh);
+
+        const calf = new THREE.Mesh(B(0.16, 0.42, 0.16), M(PAL.pantsShadow));
+        calf.position.set(x, 0.22, 0.01);
+        g.add(calf);
+
+        const shoeGrp = new THREE.Group();
+        shoeGrp.position.set(x, 0.04, 0.04);
+        const upper = new THREE.Mesh(B(0.14, 0.06, 0.26), M(PAL.shoe));
+        upper.position.set(0, 0.02, 0.02);
+        shoeGrp.add(upper);
+        const toe = new THREE.Mesh(B(0.12, 0.05, 0.1), M(PAL.shoe));
+        toe.position.set(0, 0.025, 0.16);
+        shoeGrp.add(toe);
+        const sole = new THREE.Mesh(B(0.13, 0.02, 0.28), M(PAL.sole));
+        sole.position.set(0, -0.02, 0.02);
+        shoeGrp.add(sole);
+        g.add(shoeGrp);
+
+        return g;
+      }
+
+      root.add(leg(-1), leg(1));
+
+      const grpHips = new THREE.Group();
+      grpHips.name = "Hips";
+      const hip = new THREE.Mesh(B(0.38, 0.12, 0.22), M(PAL.pants));
+      hip.position.set(0, 0.88, -0.02);
+      grpHips.add(hip);
+      const belt = new THREE.Mesh(B(0.36, 0.04, 0.21), M(PAL.belt));
+      belt.position.set(0, 0.94, -0.02);
+      grpHips.add(belt);
+      const buckle = new THREE.Mesh(B(0.05, 0.05, 0.03), M(PAL.buckle));
+      buckle.position.set(0, 0.94, 0.12);
+      grpHips.add(buckle);
+      root.add(grpHips);
+
+      const grpTorso = new THREE.Group();
+      grpTorso.name = "Torso";
+
+      const tee = new THREE.Mesh(B(0.22, 0.22, 0.12), M(PAL.tee));
+      tee.position.set(0, 1.12, 0.04);
+      grpTorso.add(tee);
+
+      const shirtL = new THREE.Mesh(B(0.12, 0.32, 0.04), M(PAL.plaid));
+      shirtL.position.set(-0.11, 1.08, 0.11);
+      shirtL.rotation.z = 0.08;
+      grpTorso.add(shirtL);
+      const shirtR = new THREE.Mesh(B(0.12, 0.32, 0.04), M(PAL.plaid));
+      shirtR.position.set(0.11, 1.08, 0.11);
+      shirtR.rotation.z = -0.08;
+      grpTorso.add(shirtR);
+      const plaidStripeL = new THREE.Mesh(B(0.02, 0.28, 0.02), M(PAL.plaidLine));
+      plaidStripeL.position.set(-0.11, 1.08, 0.13);
+      grpTorso.add(plaidStripeL);
+      const plaidStripeR = new THREE.Mesh(B(0.02, 0.28, 0.02), M(PAL.plaidLine));
+      plaidStripeR.position.set(0.11, 1.08, 0.13);
+      grpTorso.add(plaidStripeR);
+
+      const jacketCore = new THREE.Mesh(B(0.34, 0.4, 0.2), M(PAL.jacket));
+      jacketCore.position.set(0, 1.14, -0.02);
+      grpTorso.add(jacketCore);
+      const jacketL = new THREE.Mesh(B(0.08, 0.38, 0.18), M(PAL.jacketHi));
+      jacketL.position.set(-0.2, 1.14, 0);
+      grpTorso.add(jacketL);
+      const jacketR = new THREE.Mesh(B(0.08, 0.38, 0.18), M(PAL.jacketHi));
+      jacketR.position.set(0.2, 1.14, 0);
+      grpTorso.add(jacketR);
+      const collar = new THREE.Mesh(B(0.2, 0.06, 0.12), M(PAL.jacketHi));
+      collar.position.set(0, 1.32, 0.06);
+      collar.rotation.x = -0.25;
+      grpTorso.add(collar);
+
+      root.add(grpTorso);
+
+      function arm(side) {
+        const g = new THREE.Group();
+        const sx = side;
+        g.name = sx < 0 ? "Arm_L" : "Arm_R";
+        const shoulder = new THREE.Vector3(sx * 0.22, 1.32, 0);
+        const upper = new THREE.Mesh(B(0.12, 0.3, 0.12), M(PAL.jacket));
+        upper.position.copy(shoulder).add(new THREE.Vector3(sx * 0.08, -0.14, 0.04));
+        upper.rotation.z = sx * -0.15;
+        g.add(upper);
+        const fore = new THREE.Mesh(B(0.1, 0.28, 0.1), M(PAL.plaid));
+        fore.position.copy(shoulder).add(new THREE.Vector3(sx * 0.2, -0.38, 0.08));
+        fore.rotation.z = sx * -0.08;
+        g.add(fore);
+        const hand = new THREE.Mesh(B(0.08, 0.1, 0.08), M(PAL.skin));
+        hand.position.copy(shoulder).add(new THREE.Vector3(sx * 0.26, -0.58, 0.1));
+        hand.name = "Hand";
+        g.add(hand);
+        return { g, hand };
+      }
+
+      const left = arm(-1);
+      const right = arm(1);
+      root.add(left.g, right.g);
+
+      const grpBag = new THREE.Group();
+      grpBag.name = "Bag";
+      grpBag.position.copy(left.hand.position);
+      grpBag.position.y -= 0.05;
+      grpBag.position.x -= 0.02;
+      grpBag.position.z += 0.06;
+      const bagBody = new THREE.Mesh(B(0.22, 0.16, 0.12), M(PAL.bag));
+      const bagFlap = new THREE.Mesh(B(0.2, 0.04, 0.11), M(PAL.bag));
+      bagFlap.position.set(0, 0.09, 0.01);
+      const bagStrap = new THREE.Mesh(B(0.04, 0.14, 0.04), M(PAL.bagStrap));
+      bagStrap.position.set(0.08, 0.12, 0);
+      grpBag.add(bagBody, bagFlap, bagStrap);
+      left.g.add(grpBag);
+
+      const neck = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.055, 0.06, 0.14, 6, 1),
+        M(PAL.skin)
+      );
+      neck.position.set(0, 1.42, 0);
+      root.add(neck);
+
+      const head = new THREE.Mesh(B(0.2, 0.24, 0.18), M(PAL.skin));
+      head.position.set(0, 1.58, 0.02);
+      root.add(head);
+      const eyeL = new THREE.Mesh(B(0.05, 0.02, 0.02), M(0x2a2420));
+      eyeL.position.set(-0.05, 1.6, 0.1);
+      const eyeR = new THREE.Mesh(B(0.05, 0.02, 0.02), M(0x2a2420));
+      eyeR.position.set(0.05, 1.6, 0.1);
+      root.add(eyeL, eyeR);
+
+      const grpHair = new THREE.Group();
+      grpHair.name = "Hair";
+      const top = new THREE.Mesh(B(0.2, 0.06, 0.2), M(PAL.hair));
+      top.position.set(0, 1.72, 0);
+      const sideL = new THREE.Mesh(B(0.05, 0.14, 0.16), M(PAL.hair));
+      sideL.position.set(-0.1, 1.62, 0.02);
+      const sideR = new THREE.Mesh(B(0.05, 0.14, 0.16), M(PAL.hair));
+      sideR.position.set(0.1, 1.62, 0.02);
+      const back = new THREE.Mesh(B(0.18, 0.16, 0.1), M(PAL.hair));
+      back.position.set(0, 1.6, -0.1);
+      grpHair.add(top, sideL, sideR, back);
+      root.add(grpHair);
+
+      const grpCap = new THREE.Group();
+      grpCap.name = "Cap";
+      const capRed = 0xb83228;
+      const capWhite = 0xeeeadf;
+      const capCrown = new THREE.Mesh(B(0.21, 0.09, 0.19), M(capRed));
+      capCrown.position.set(0, 1.785, 0.025);
+      capCrown.rotation.x = -0.11;
+      grpCap.add(capCrown);
+      const capBack = new THREE.Mesh(B(0.2, 0.055, 0.17), M(capWhite));
+      capBack.position.set(0, 1.758, -0.07);
+      capBack.rotation.x = -0.09;
+      grpCap.add(capBack);
+      const capBrim = new THREE.Mesh(B(0.2, 0.03, 0.15), M(capRed));
+      capBrim.position.set(0, 1.698, 0.118);
+      capBrim.rotation.x = 0.09;
+      grpCap.add(capBrim);
+      root.add(grpCap);
+
+      const bubbleAnchor = new THREE.Group();
+      bubbleAnchor.name = "BubbleAnchor";
+      bubbleAnchor.position.set(0, 2.05, 0.06);
+      root.add(bubbleAnchor);
+
+      const nameplateAnchor = new THREE.Group();
+      nameplateAnchor.name = "NameplateAnchor";
+      nameplateAnchor.position.set(0, 2.3, 0.04);
+      root.add(nameplateAnchor);
+
+      root.scale.setScalar(1.06);
+      return root;
+    }
+
+    const wandererGroup = buildUrbanWanderer();
+    wandererGroup.name = "WandererNPC";
+    wandererGroup.position.set(-1.2, 0, -1.5);
+    pickWanderTarget();
+    scene.add(wandererGroup);
+
+    function isWandererEngaged() {
+      return wandererDialogueIndex >= 0 || musicHelpDialogueIndex >= 0;
+    }
+
+    function tryStartMusicQuestApproach() {
+      if (musicFollowupFinished) return;
+      if (!wandererKnownByPlayer || !playerVisitedImac) return;
+      if (wandererApproachingPlayer || musicHelpDialogueIndex >= 0) return;
+      if (galleryMusicPlaying) return;
+      wandererApproachingPlayer = true;
+      wanderPause = 0;
+    }
+
+    let galleryMusicSource = null;
+    let exhibitionMusicStartPending = false;
+
+    let galleryAudioCtx = null;
+    let galleryMusicGain = null;
+    let galleryOscillators = null;
+
+    let galleryDecodedBuffer = null;
+    let galleryBufferSourceNode = null;
+    let galleryBufferGainNode = null;
+
+    function ensureGalleryAudioContext() {
+      if (!galleryAudioCtx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        galleryAudioCtx = new AC({ latencyHint: "interactive" });
+      }
+      return galleryAudioCtx;
+    }
+
+    function fadeHtmlAudioVolume(el, from, to, ms, done) {
+      const t0 = performance.now();
+      function step(now) {
+        const u = Math.min(1, (now - t0) / ms);
+        el.volume = from + (to - from) * u;
+        if (u < 1) requestAnimationFrame(step);
+        else if (done) done();
+      }
+      requestAnimationFrame(step);
+    }
+
+    function silenceSynthGain() {
+      if (galleryMusicGain && galleryAudioCtx) {
+        const t = galleryAudioCtx.currentTime;
+        galleryMusicGain.gain.cancelScheduledValues(t);
+        galleryMusicGain.gain.setValueAtTime(0, t);
+      }
+    }
+
+    function stopBufferMusicPlayback() {
+      if (galleryBufferGainNode && galleryAudioCtx) {
+        const t = galleryAudioCtx.currentTime;
+        try {
+          galleryBufferGainNode.gain.cancelScheduledValues(t);
+          galleryBufferGainNode.gain.setValueAtTime(0, t);
+        } catch (_) {}
+      }
+      if (galleryBufferSourceNode) {
+        try {
+          galleryBufferSourceNode.stop();
+        } catch (_) {}
+        try {
+          galleryBufferSourceNode.disconnect();
+        } catch (_) {}
+        galleryBufferSourceNode = null;
+      }
+      if (galleryBufferGainNode) {
+        try {
+          galleryBufferGainNode.disconnect();
+        } catch (_) {}
+        galleryBufferGainNode = null;
+      }
+    }
+
+    function pauseHtmlExhibitionTrack() {
+      if (!galleryMusicTrackEl) return;
+      galleryMusicTrackEl.pause();
+      galleryMusicTrackEl.volume = 0;
+    }
+
+    function waitExhibitionMediaReady(el) {
+      return new Promise((resolve, reject) => {
+        el.src = exhibitionMusicAbsHref;
+        const onErr = () => {
+          el.removeEventListener("canplay", onOk);
+          const code = el.error ? el.error.code : "?";
+          reject(
+            new Error(
+              `HTML audio error (code ${code}) — check file exists at ${exhibitionMusicAbsHref}`
+            )
+          );
+        };
+        const onOk = () => {
+          el.removeEventListener("error", onErr);
+          resolve();
+        };
+        el.addEventListener("error", onErr, { once: true });
+        if (
+          el.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA &&
+          !el.error
+        ) {
+          el.removeEventListener("error", onErr);
+          resolve();
+          return;
+        }
+        el.addEventListener("canplay", onOk, { once: true });
+        el.load();
+      });
+    }
+
+    async function tryStartHtmlExhibitionMusic() {
+      const el = galleryMusicTrackEl;
+      if (!el) throw new Error("no audio element");
+      await waitExhibitionMediaReady(el);
+      el.volume = 0.88;
+      await el.play();
+      galleryMusicSource = "file";
+      galleryMusicPlaying = true;
+    }
+
+    async function tryStartDecodedExhibitionMusic() {
+      const ctx = ensureGalleryAudioContext();
+      await ctx.resume();
+      if (!galleryDecodedBuffer) {
+        const res = await fetch(exhibitionMusicAbsHref);
+        if (!res.ok) {
+          throw new Error(
+            `fetch ${res.status} for ${exhibitionMusicAbsHref} — place exhibition-music.wav in the gallery folder next to index.html`
+          );
+        }
+        const ab = await res.arrayBuffer();
+        if (ab.byteLength < 64) {
+          throw new Error("WAV file is empty or too small");
+        }
+        try {
+          galleryDecodedBuffer = await ctx.decodeAudioData(ab.slice(0));
+        } catch (decErr) {
+          throw new Error(
+            `decodeAudioData failed (${decErr?.message || decErr}) — try exporting as 16-bit PCM WAV`
+          );
+        }
+      }
+      stopBufferMusicPlayback();
+      silenceSynthGain();
+      pauseHtmlExhibitionTrack();
+
+      galleryBufferGainNode = ctx.createGain();
+      galleryBufferGainNode.gain.value = 0;
+      galleryBufferGainNode.connect(ctx.destination);
+      galleryBufferSourceNode = ctx.createBufferSource();
+      galleryBufferSourceNode.buffer = galleryDecodedBuffer;
+      galleryBufferSourceNode.loop = true;
+      galleryBufferSourceNode.connect(galleryBufferGainNode);
+      galleryBufferSourceNode.start(0);
+      const t = ctx.currentTime;
+      galleryBufferGainNode.gain.setValueAtTime(0.88, t);
+      galleryMusicSource = "buffer";
+      galleryMusicPlaying = true;
+    }
+
+    function startSynthGalleryMusic() {
+      pauseHtmlExhibitionTrack();
+      stopBufferMusicPlayback();
+      ensureGalleryAudioContext();
+      if (!galleryOscillators) {
+        galleryMusicGain = galleryAudioCtx.createGain();
+        galleryMusicGain.gain.value = 0;
+        galleryMusicGain.connect(galleryAudioCtx.destination);
+        const freqs = [196, 246.94, 293.66];
+        galleryOscillators = freqs.map((hz) => {
+          const o = galleryAudioCtx.createOscillator();
+          o.type = "sine";
+          o.frequency.value = hz;
+          o.connect(galleryMusicGain);
+          o.start();
+          return o;
+        });
+      }
+      galleryAudioCtx.resume();
+      const t = galleryAudioCtx.currentTime;
+      galleryMusicGain.gain.cancelScheduledValues(t);
+      galleryMusicGain.gain.setValueAtTime(0.085, t);
+      galleryMusicSource = "synth";
+      galleryMusicPlaying = true;
+    }
+
+    function setGalleryMusic(on) {
+      if (on === galleryMusicPlaying) return;
+      if (on) {
+        if (exhibitionMusicStartPending) return;
+        exhibitionMusicStartPending = true;
+        (async () => {
+          try {
+            await tryStartDecodedExhibitionMusic();
+            silenceSynthGain();
+          } catch (e1) {
+            try {
+              await tryStartHtmlExhibitionMusic();
+              silenceSynthGain();
+            } catch (e2) {
+              console.error(
+                "Exhibition music failed (synth fallback). Tried:",
+                e1?.message || e1,
+                "|",
+                e2?.message || e2
+              );
+              startSynthGalleryMusic();
+            }
+          } finally {
+            exhibitionMusicStartPending = false;
+          }
+        })();
+        return;
+      }
+
+      if (galleryMusicSource === "file" && galleryMusicTrackEl) {
+        const v = galleryMusicTrackEl.volume;
+        fadeHtmlAudioVolume(galleryMusicTrackEl, v, 0, 550, () => {
+          galleryMusicTrackEl.pause();
+        });
+      } else if (galleryMusicSource === "buffer") {
+        if (galleryBufferGainNode && galleryAudioCtx) {
+          const t = galleryAudioCtx.currentTime;
+          galleryBufferGainNode.gain.cancelScheduledValues(t);
+          galleryBufferGainNode.gain.linearRampToValueAtTime(0, t + 0.55);
+        }
+        setTimeout(() => stopBufferMusicPlayback(), 620);
+      } else if (galleryMusicGain && galleryAudioCtx) {
+        const t = galleryAudioCtx.currentTime;
+        galleryMusicGain.gain.cancelScheduledValues(t);
+        galleryMusicGain.gain.linearRampToValueAtTime(0, t + 0.55);
+      }
+      galleryMusicPlaying = false;
+      galleryMusicSource = null;
+    }
+
+    function applyWandererIdle(time) {
+      const torso = wandererGroup.getObjectByName("Torso");
+      const armL = wandererGroup.getObjectByName("Arm_L");
+      const armR = wandererGroup.getObjectByName("Arm_R");
+      if (isWandererEngaged() || wandererApproachingPlayer) {
+        if (torso) torso.rotation.z = 0;
+        if (armL) armL.rotation.z = 0;
+        if (armR) armR.rotation.z = 0;
+        return;
+      }
+      const sway = Math.sin(time * 1.35) * 0.032;
+      if (torso) torso.rotation.z = sway;
+      if (armL) armL.rotation.z = sway * 0.48;
+      if (armR) armR.rotation.z = -sway * 0.48;
+    }
+
+    function updateWanderer(dt, time) {
+      if (isWandererEngaged()) {
+        wandererGroup.position.y = 0;
+        const wx = wandererGroup.position.x;
+        const wz = wandererGroup.position.z;
+        wandererGroup.rotation.y = Math.atan2(
+          camera.position.x - wx,
+          camera.position.z - wz
+        );
+        return;
+      }
+
+      if (wandererApproachingPlayer) {
+        const pos = wandererGroup.position;
+        camera.getWorldDirection(wanderApproachForward);
+        wanderApproachForward.y = 0;
+        if (wanderApproachForward.lengthSq() < 1e-6) {
+          wanderApproachForward.set(0, 0, -1);
+        } else {
+          wanderApproachForward.normalize();
+        }
+        wanderApproachGoal.set(
+          camera.position.x - wanderApproachForward.x * WANDER_APPROACH_STANDOFF,
+          0,
+          camera.position.z - wanderApproachForward.z * WANDER_APPROACH_STANDOFF
+        );
+        wanderApproachGoal.x = THREE.MathUtils.clamp(
+          wanderApproachGoal.x,
+          -halfW + WANDER_MARGIN,
+          halfW - WANDER_MARGIN
+        );
+        wanderApproachGoal.z = THREE.MathUtils.clamp(
+          wanderApproachGoal.z,
+          -halfD + WANDER_MARGIN,
+          halfD - WANDER_MARGIN
+        );
+        const dx = wanderApproachGoal.x - pos.x;
+        const dz = wanderApproachGoal.z - pos.z;
+        const dist = Math.hypot(dx, dz);
+        wandererGroup.rotation.y = Math.atan2(dx, dz);
+        wandererGroup.position.y = Math.sin(time * 10) * 0.024;
+        if (dist < WANDER_APPROACH_STOP_DIST) {
+          pos.x = wanderApproachGoal.x;
+          pos.z = wanderApproachGoal.z;
+          wandererGroup.position.y = 0;
+          wandererApproachingPlayer = false;
+          if (!musicFollowupFinished && musicHelpDialogueIndex < 0) {
+            musicHelpDialogueIndex = 0;
+            speechBubbleTextEl.textContent = WANDERER_MUSIC_HELP[0];
+            lastWandererInteractTime = performance.now() * 0.001;
+          }
+          return;
+        }
+        const inv = 1 / dist;
+        pos.x += dx * inv * WANDER_APPROACH_SPEED * dt;
+        pos.z += dz * inv * WANDER_APPROACH_SPEED * dt;
+        pos.x = THREE.MathUtils.clamp(
+          pos.x,
+          -halfW + WANDER_MARGIN,
+          halfW - WANDER_MARGIN
+        );
+        pos.z = THREE.MathUtils.clamp(
+          pos.z,
+          -halfD + WANDER_MARGIN,
+          halfD - WANDER_MARGIN
+        );
+        return;
+      }
+
+      wanderPause -= dt;
+      if (wanderPause > 0) {
+        wandererGroup.position.y = Math.sin(time * 3) * 0.028;
+        return;
+      }
+      const pos = wandererGroup.position;
+      const dx = wanderTarget.x - pos.x;
+      const dz = wanderTarget.z - pos.z;
+      const dist = Math.hypot(dx, dz);
+      if (dist < 0.32) {
+        wanderPause = 0.7 + Math.random() * 2.2;
+        pickWanderTarget();
+        wandererGroup.position.y = 0;
+        return;
+      }
+      const inv = 1 / dist;
+      pos.x += dx * inv * WANDER_SPEED * dt;
+      pos.z += dz * inv * WANDER_SPEED * dt;
+      pos.x = THREE.MathUtils.clamp(
+        pos.x,
+        -halfW + WANDER_MARGIN,
+        halfW - WANDER_MARGIN
+      );
+      pos.z = THREE.MathUtils.clamp(
+        pos.z,
+        -halfD + WANDER_MARGIN,
+        halfD - WANDER_MARGIN
+      );
+      wandererGroup.rotation.y = Math.atan2(dx, dz);
+      wandererGroup.position.y = Math.sin(time * 8) * 0.032;
+    }
+
+    const move = { f: false, b: false, l: false, r: false };
+    const velocity = new THREE.Vector3();
+    const direction = new THREE.Vector3();
+
+    function resetMovementState() {
+      move.f = move.b = move.l = move.r = false;
+      velocity.x = 0;
+      velocity.z = 0;
+    }
+    imacBrowserIframe.addEventListener("load", resetMovementState);
+
+    const raycaster = new THREE.Raycaster();
+    const interactNdc = new THREE.Vector2(0, 0);
+    const INTERACT_MAX_DIST = 3.5;
+    const IMAC_BROWSER_URL = "https://humanlovefont.github.io/";
+    const IMAC_ZOOM_DURATION = 0.68;
+    const IMAC_INTERACT_MAX_DIST = 3.5;
+    const IMAC_LIVE_PAD = 14;
+    const IMAC_LIVE_CHROME_H = 52;
+    const imacSavedCamPos = new THREE.Vector3();
+    const imacSavedCamQuat = new THREE.Quaternion();
+    const imacTargetCamPos = new THREE.Vector3();
+    const imacTargetCamQuat = new THREE.Quaternion();
+    const imacScreenWorld = new THREE.Vector3();
+    const imacLookTmp = new THREE.Object3D();
+    let imacZoomT = 0;
+
+    function syncImacLiveView() {
+      if (!imacLiveShellEl) return;
+      tableGroup.updateMatrixWorld(true);
+
+      if (!imacBrowseOpen) {
+        imacLiveShellEl.style.visibility = "hidden";
+        imacLiveShellEl.style.pointerEvents = "none";
+        imacLiveShellEl.setAttribute("aria-hidden", "true");
+        imacBrowserIframe.removeAttribute("tabindex");
+        imacScreenMesh.visible = true;
+        imacHitMesh.visible = !imacZoomAnimating;
+        if (imacBrowserIframe.src !== "about:blank") {
+          imacBrowserIframe.src = "about:blank";
+        }
+        return;
+      }
+
+      const rect = renderer.domElement.getBoundingClientRect();
+      let minX = Infinity;
+      let minY = Infinity;
+      let maxX = -Infinity;
+      let maxY = -Infinity;
+      for (let i = 0; i < 4; i++) {
+        imacProjScratch.copy(imacScreenCornersLocal[i]);
+        imacScreenMesh.localToWorld(imacProjScratch);
+        imacProjScratch.project(camera);
+        const px = (imacProjScratch.x * 0.5 + 0.5) * rect.width + rect.left;
+        const py = (-imacProjScratch.y * 0.5 + 0.5) * rect.height + rect.top;
+        minX = Math.min(minX, px);
+        maxX = Math.max(maxX, px);
+        minY = Math.min(minY, py);
+        maxY = Math.max(maxY, py);
+      }
+      const w = maxX - minX;
+      const h = maxY - minY;
+      const bboxOk =
+        Number.isFinite(w) &&
+        Number.isFinite(h) &&
+        w >= 28 &&
+        h >= 28 &&
+        w <= rect.width * 3 &&
+        h <= rect.height * 3;
+
+      const pad = IMAC_LIVE_PAD;
+      const chromeH = IMAC_LIVE_CHROME_H;
+      const maxPaneW = Math.max(200, rect.width - pad * 2);
+      const maxPaneH = Math.max(200, rect.height - chromeH - pad * 2);
+
+      if (!bboxOk) {
+        const m = 20;
+        imacLiveShellEl.style.visibility = "visible";
+        imacLiveShellEl.style.pointerEvents = "auto";
+        imacLiveShellEl.style.left = `${rect.left + m}px`;
+        imacLiveShellEl.style.top = `${rect.top + chromeH + m}px`;
+        imacLiveShellEl.style.width = `${Math.max(400, rect.width - m * 2)}px`;
+        imacLiveShellEl.style.height = `${Math.max(360, maxPaneH - m)}px`;
+        imacLiveShellEl.setAttribute("aria-hidden", "false");
+        imacBrowserIframe.removeAttribute("tabindex");
+        imacScreenMesh.visible = false;
+        imacHitMesh.visible = false;
+        return;
+      }
+
+      const cx = (minX + maxX) * 0.5;
+      const cy = (minY + maxY) * 0.5;
+      const scale = Math.min(maxPaneW / w, maxPaneH / h);
+      const nw = w * scale;
+      const nh = h * scale;
+      let left = cx - nw * 0.5;
+      let top = cy - nh * 0.5;
+      const minL = rect.left + pad;
+      const maxL = rect.left + rect.width - nw - pad;
+      const minT = rect.top + chromeH + pad;
+      const maxT = rect.top + rect.height - nh - pad;
+      left = Math.max(minL, Math.min(left, maxL));
+      top = Math.max(minT, Math.min(top, maxT));
+
+      imacLiveShellEl.style.visibility = "visible";
+      imacLiveShellEl.style.left = `${left}px`;
+      imacLiveShellEl.style.top = `${top}px`;
+      imacLiveShellEl.style.width = `${nw}px`;
+      imacLiveShellEl.style.height = `${nh}px`;
+      imacLiveShellEl.style.pointerEvents = "auto";
+      imacLiveShellEl.setAttribute("aria-hidden", "false");
+      imacBrowserIframe.removeAttribute("tabindex");
+      imacScreenMesh.visible = false;
+      imacHitMesh.visible = false;
+    }
+
+    function openImacBrowserOverlay() {
+      imacBrowseOpen = true;
+      playerVisitedImac = true;
+      velocity.x = 0;
+      velocity.z = 0;
+      move.f = move.b = move.l = move.r = false;
+      overlay.classList.add("hidden");
+      imacBrowserIframe.src = IMAC_BROWSER_URL;
+      imacBrowserBackdrop.classList.add("visible");
+      imacBrowserBackdrop.setAttribute("aria-hidden", "false");
+      imacBrowserChrome.classList.add("visible");
+      imacBrowserChrome.setAttribute("aria-hidden", "false");
+      syncImacLiveView();
+      controls.unlock();
+    }
+
+    function closeImacBrowserOverlay(resumePointerLockFromClick = false) {
+      imacBrowseOpen = false;
+      velocity.x = 0;
+      velocity.z = 0;
+      move.f = move.b = move.l = move.r = false;
+      imacBrowserBackdrop.classList.remove("visible");
+      imacBrowserBackdrop.setAttribute("aria-hidden", "true");
+      imacBrowserChrome.classList.remove("visible");
+      imacBrowserChrome.setAttribute("aria-hidden", "true");
+      imacBrowserIframe.src = "about:blank";
+      camera.position.copy(imacSavedCamPos);
+      camera.quaternion.copy(imacSavedCamQuat);
+      controls.enabled = true;
+      syncImacLiveView();
+      if (resumePointerLockFromClick) {
+        controls.lock();
+      } else {
+        overlay.classList.remove("hidden");
+        hud.classList.remove("visible");
+      }
+      tryStartMusicQuestApproach();
+    }
+
+    imacBrowserCloseBtn.addEventListener("click", () =>
+      closeImacBrowserOverlay(true)
+    );
+
+    function startImacZoom() {
+      if (imacZoomAnimating || imacBrowseOpen) return;
+      tableGroup.updateMatrixWorld(true);
+      imacScreenMesh.getWorldPosition(imacScreenWorld);
+      imacSavedCamPos.copy(camera.position);
+      imacSavedCamQuat.copy(camera.quaternion);
+
+      direction.subVectors(imacScreenWorld, imacSavedCamPos);
+      const dist = direction.length();
+      if (dist > 1e-5) {
+        direction.multiplyScalar(1 / dist);
+        const standoff = 0.36;
+        let step = dist - standoff;
+        step = THREE.MathUtils.clamp(step, 0.1, 0.48);
+        imacTargetCamPos.copy(imacSavedCamPos).addScaledVector(direction, step);
+      } else {
+        imacTargetCamPos.copy(imacSavedCamPos);
+      }
+      imacTargetCamPos.y = eyeHeight;
+      {
+        const m = margin;
+        let tx = imacTargetCamPos.x;
+        let tz = imacTargetCamPos.z;
+        tx = THREE.MathUtils.clamp(tx, -plainHalf + m, plainHalf - m);
+        tz = THREE.MathUtils.clamp(tz, -plainHalf + m, plainHalf - m);
+        const inGallery =
+          Math.abs(tx) <= halfW - m &&
+          tz >= -halfD + m &&
+          tz <= halfD - m;
+        if (inGallery) {
+          tx = THREE.MathUtils.clamp(tx, -halfW + m, halfW - m);
+          tz = THREE.MathUtils.clamp(tz, -halfD + m, halfD - m);
+        }
+        imacTargetCamPos.x = tx;
+        imacTargetCamPos.z = tz;
+      }
+
+      imacLookTmp.position.copy(imacTargetCamPos);
+      imacLookTmp.lookAt(imacScreenWorld);
+      imacTargetCamQuat.copy(imacLookTmp.quaternion);
+
+      velocity.x = 0;
+      velocity.z = 0;
+      move.f = move.b = move.l = move.r = false;
+
+      imacZoomT = 0;
+      imacZoomAnimating = true;
+      controls.enabled = false;
+      controls.unlock();
+    }
+
+    function tryInteractWithImac() {
+      if (!controls.isLocked || imacZoomAnimating || imacBrowseOpen) return false;
+      tableGroup.updateMatrixWorld(true);
+      raycaster.setFromCamera(interactNdc, camera);
+      const hits = raycaster.intersectObject(imacHitMesh, false);
+      if (!hits.length || hits[0].distance > IMAC_INTERACT_MAX_DIST) return false;
+      startImacZoom();
+      return true;
+    }
+
+    const interactHintEl = document.getElementById("interact-hint");
+    const speechBubbleEl = document.getElementById("speech-bubble");
+    const speechBubbleTextEl = document.getElementById("speech-bubble-text");
+    const bubbleWorldPos = new THREE.Vector3();
+    const bubbleNdc = new THREE.Vector3();
+    const bubbleToCam = new THREE.Vector3();
+    const camLook = new THREE.Vector3();
+    let lastWandererInteractTime = 0;
+    const WANDERER_DIALOGUE_ADVANCE_COOLDOWN = 0.38;
+
+    const WANDERER_DIALOGUE = [
+      "Hi — my name is 555, but I also go by 555Museum.",
+      "I’m a tattoo artist based in Seoul, South Korea, but I love to travel and do work outside of the country — in Europe and America.",
+      "Welcome to me and 김종하’s exhibition.",
+      "This exhibition, titled “Half & Half (반반)”, explores the state where these conflicting feelings coexist.",
+      "I’m working with an oxxy representative @reezy_0k / 김종하, showing 15 new illustrations.",
+      "If AI feels both convenient and uncomfortable to you, this is the art exhibition for you!",
+      "Follow me on Instagram at oh_macolors or 555musum if you're interested.",
+    ];
+
+    function tryInteractWithWanderer() {
+      if (!controls.isLocked || imacBrowseOpen || imacZoomAnimating) return;
+      const now = performance.now() * 0.001;
+      if (now - lastWandererInteractTime < WANDERER_DIALOGUE_ADVANCE_COOLDOWN) return;
+
+      raycaster.setFromCamera(interactNdc, camera);
+      const hits = raycaster.intersectObject(wandererGroup, true);
+      const hitNpc =
+        hits.length > 0 && hits[0].distance <= INTERACT_MAX_DIST;
+
+      if (musicHelpDialogueIndex >= 0) {
+        if (!hitNpc) return;
+        lastWandererInteractTime = now;
+        musicHelpDialogueIndex += 1;
+        if (musicHelpDialogueIndex >= WANDERER_MUSIC_HELP.length) {
+          musicHelpDialogueIndex = -1;
+          speechBubbleTextEl.textContent = "";
+          speechBubbleEl.classList.remove("visible");
+          musicFollowupFinished = true;
+        } else {
+          speechBubbleTextEl.textContent =
+            WANDERER_MUSIC_HELP[musicHelpDialogueIndex];
+        }
+        return;
+      }
+
+      if (wandererDialogueIndex >= 0) {
+        if (!hitNpc) return;
+        lastWandererInteractTime = now;
+        wandererDialogueIndex += 1;
+        if (wandererDialogueIndex >= WANDERER_DIALOGUE.length) {
+          wandererDialogueIndex = -1;
+          speechBubbleTextEl.textContent = "";
+          speechBubbleEl.classList.remove("visible");
+          wandererKnownByPlayer = true;
+          tryStartMusicQuestApproach();
+        } else {
+          speechBubbleTextEl.textContent =
+            WANDERER_DIALOGUE[wandererDialogueIndex];
+        }
+        return;
+      }
+
+      if (wandererApproachingPlayer) return;
+
+      if (!hitNpc) return;
+      if (!wandererKnownByPlayer) {
+        wandererDialogueIndex = 0;
+        speechBubbleTextEl.textContent = WANDERER_DIALOGUE[0];
+        lastWandererInteractTime = now;
+      }
+    }
+
+    function updateWandererInteractHint() {
+      if (imacBrowseOpen || imacZoomAnimating) {
+        interactHintEl.classList.remove("visible");
+        return;
+      }
+      if (!controls.isLocked) {
+        interactHintEl.classList.remove("visible");
+        return;
+      }
+      if (isWandererEngaged()) {
+        interactHintEl.innerHTML = 'Press <strong>E</strong> to continue';
+        interactHintEl.classList.add("visible");
+        return;
+      }
+      if (wandererApproachingPlayer) {
+        interactHintEl.innerHTML = "<strong>555</strong> is coming over to you…";
+        interactHintEl.classList.add("visible");
+        return;
+      }
+      raycaster.setFromCamera(interactNdc, camera);
+      tableGroup.updateMatrixWorld(true);
+      const imacHits = raycaster.intersectObject(imacHitMesh, false);
+      if (
+        imacHits.length > 0 &&
+        imacHits[0].distance <= IMAC_INTERACT_MAX_DIST
+      ) {
+        interactHintEl.innerHTML =
+          'Look at the iMac — <strong>E</strong> for Human Love Font';
+        interactHintEl.classList.add("visible");
+        return;
+      }
+      interactHintEl.innerHTML =
+        'Look at the visitor — <strong>E</strong> to talk';
+      const hits = raycaster.intersectObject(wandererGroup, true);
+      const ok = hits.length > 0 && hits[0].distance <= INTERACT_MAX_DIST;
+      if (ok) {
+        interactHintEl.classList.add("visible");
+        return;
+      }
+      if (!galleryMusicPlaying) {
+        interactHintEl.innerHTML =
+          'Press <strong>M</strong> for exhibition music';
+        interactHintEl.classList.add("visible");
+        return;
+      }
+      interactHintEl.classList.remove("visible");
+    }
+
+    function updateSpeechBubble() {
+      const bubbleAllowed =
+        controls.isLocked || musicHelpDialogueIndex >= 0;
+      if (
+        !bubbleAllowed ||
+        !isWandererEngaged() ||
+        !speechBubbleTextEl.textContent
+      ) {
+        speechBubbleEl.classList.remove("visible");
+        return;
+      }
+      const anchor = wandererGroup.getObjectByName("BubbleAnchor");
+      if (!anchor) return;
+      anchor.getWorldPosition(bubbleWorldPos);
+      camera.getWorldDirection(camLook);
+      bubbleToCam.subVectors(bubbleWorldPos, camera.position);
+      if (bubbleToCam.dot(camLook) < 0.25) {
+        speechBubbleEl.classList.remove("visible");
+        return;
+      }
+      bubbleNdc.copy(bubbleWorldPos).project(camera);
+      if (Math.abs(bubbleNdc.x) > 1.05 || Math.abs(bubbleNdc.y) > 1.05) {
+        speechBubbleEl.classList.remove("visible");
+        return;
+      }
+      const x = (bubbleNdc.x * 0.5 + 0.5) * window.innerWidth;
+      const y = (-bubbleNdc.y * 0.5 + 0.5) * window.innerHeight;
+      speechBubbleEl.style.left = `${x}px`;
+      speechBubbleEl.style.top = `${y}px`;
+      speechBubbleEl.classList.add("visible");
+    }
+
+    const nameplateEl = document.getElementById("wanderer-nameplate");
+    const nameplateWorldPos = new THREE.Vector3();
+    const nameplateNdc = new THREE.Vector3();
+    const nameplateToCam = new THREE.Vector3();
+
+    function updateWandererNameplate() {
+      if (!wandererKnownByPlayer) {
+        nameplateEl.classList.remove("visible");
+        return;
+      }
+      const anchor = wandererGroup.getObjectByName("NameplateAnchor");
+      if (!anchor) return;
+      anchor.getWorldPosition(nameplateWorldPos);
+      camera.getWorldDirection(camLook);
+      nameplateToCam.subVectors(nameplateWorldPos, camera.position);
+      if (nameplateToCam.dot(camLook) < 0.2) {
+        nameplateEl.classList.remove("visible");
+        return;
+      }
+      nameplateNdc.copy(nameplateWorldPos).project(camera);
+      if (Math.abs(nameplateNdc.x) > 1.08 || Math.abs(nameplateNdc.y) > 1.08) {
+        nameplateEl.classList.remove("visible");
+        return;
+      }
+      const x = (nameplateNdc.x * 0.5 + 0.5) * window.innerWidth;
+      const y = (-nameplateNdc.y * 0.5 + 0.5) * window.innerHeight;
+      nameplateEl.style.left = `${x}px`;
+      nameplateEl.style.top = `${y}px`;
+      nameplateEl.classList.add("visible");
+    }
+
+    document.addEventListener("keydown", (e) => {
+      switch (e.code) {
+        case "KeyW": move.f = true; break;
+        case "KeyS": move.b = true; break;
+        case "KeyA": move.l = true; break;
+        case "KeyD": move.r = true; break;
+        case "KeyE":
+          if (!tryInteractWithImac()) tryInteractWithWanderer();
+          break;
+        case "KeyM":
+          if (!controls.isLocked || imacBrowseOpen || imacZoomAnimating) break;
+          e.preventDefault();
+          setGalleryMusic(!galleryMusicPlaying);
+          break;
+        case "Escape":
+          if (imacBrowseOpen) {
+            closeImacBrowserOverlay();
+            e.preventDefault();
+          }
+          break;
+        case "Space":
+          if (e.repeat) break;
+          e.preventDefault();
+          if (controls.isLocked) move.jumpQueued = true;
+          break;
+      }
+    });
+    document.addEventListener("keyup", (e) => {
+      switch (e.code) {
+        case "KeyW": move.f = false; break;
+        case "KeyS": move.b = false; break;
+        case "KeyA": move.l = false; break;
+        case "KeyD": move.r = false; break;
+      }
+    });
+
+    const clock = new THREE.Clock();
+    const speed = 3.2;
+    const JUMP_VELOCITY = 5.8;
+    const GRAVITY = -22;
+    let verticalVelocity = 0;
+    move.jumpQueued = false;
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.1);
+
+      const hx = camera.position.x - doorCenterX;
+      const hz = camera.position.z - halfD;
+      const nearDoor =
+        Math.hypot(hx, hz) < DOOR_TRIGGER_RADIUS && camera.position.z > iz1 - 4;
+      const doorTarget = nearDoor ? 1 : 0;
+      doorOpen += (doorTarget - doorOpen) * Math.min(1, dt * 4.2);
+      leftDoor.position.x = -DOOR_WIDTH / 4 - DOOR_SLIDE * doorOpen;
+      rightDoor.position.x = DOOR_WIDTH / 4 + DOOR_SLIDE * doorOpen;
+
+      if (imacZoomAnimating) {
+        imacZoomT += dt;
+        const k = Math.min(1, imacZoomT / IMAC_ZOOM_DURATION);
+        const s = k * k * (3 - 2 * k);
+        camera.position.lerpVectors(imacSavedCamPos, imacTargetCamPos, s);
+        camera.quaternion.slerpQuaternions(
+          imacSavedCamQuat,
+          imacTargetCamQuat,
+          s
+        );
+        if (k >= 1) {
+          imacZoomAnimating = false;
+          openImacBrowserOverlay();
+        }
+      }
+
+      if (controls.isLocked && !imacZoomAnimating && !imacBrowseOpen) {
+        velocity.x -= velocity.x * 10 * dt;
+        velocity.z -= velocity.z * 10 * dt;
+
+        direction.z = Number(move.f) - Number(move.b);
+        direction.x = Number(move.r) - Number(move.l);
+        if (move.f || move.b || move.l || move.r) {
+          direction.normalize();
+        } else {
+          direction.set(0, 0, 0);
+        }
+
+        if (move.f || move.b) velocity.z -= direction.z * speed * dt * 15;
+        if (move.l || move.r) velocity.x -= direction.x * speed * dt * 15;
+
+        controls.moveRight(-velocity.x * dt);
+        controls.moveForward(-velocity.z * dt);
+
+        const p = camera.position;
+        const onGround = p.y <= eyeHeight + 0.02 && verticalVelocity <= 0;
+        if (move.jumpQueued && onGround) {
+          verticalVelocity = JUMP_VELOCITY;
+        }
+        move.jumpQueued = false;
+
+        verticalVelocity += GRAVITY * dt;
+        p.y += verticalVelocity * dt;
+        if (p.y < eyeHeight) {
+          p.y = eyeHeight;
+          verticalVelocity = 0;
+        }
+
+        p.x = THREE.MathUtils.clamp(p.x, -plainHalf + margin, plainHalf - margin);
+        p.z = THREE.MathUtils.clamp(p.z, -plainHalf + margin, plainHalf - margin);
+
+        const inGallery =
+          Math.abs(p.x) <= halfW - margin &&
+          p.z >= -halfD + margin &&
+          p.z <= halfD - margin;
+        if (inGallery) {
+          p.x = THREE.MathUtils.clamp(p.x, -halfW + margin, halfW - margin);
+          p.z = THREE.MathUtils.clamp(p.z, -halfD + margin, halfD - margin);
+        }
+
+        if (
+          doorOpen < 0.12 &&
+          Math.abs(p.x - doorCenterX) < doorHalf + 0.28 &&
+          p.z > iz1
+        ) {
+          p.z = Math.max(p.z, iz1 + 0.22);
+        }
+      } else {
+        velocity.x = 0;
+        velocity.z = 0;
+        if (!imacBrowseOpen && !imacZoomAnimating) {
+          camera.position.y = eyeHeight;
+          verticalVelocity = 0;
+          move.jumpQueued = false;
+        }
+      }
+
+      const elapsed = clock.getElapsedTime();
+      updateWanderer(dt, elapsed);
+      applyWandererIdle(elapsed);
+      wandererGroup.updateMatrixWorld(true);
+      updateWandererInteractHint();
+      updateSpeechBubble();
+      updateWandererNameplate();
+
+      syncImacLiveView();
+
+      renderer.render(scene, camera);
+    }
+    animate();
+
+    window.addEventListener("resize", () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      syncImacLiveView();
+    });
+  </script>
+</body>
+</html>
